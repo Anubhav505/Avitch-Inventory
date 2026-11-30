@@ -55,26 +55,6 @@ function displayTime(value) {
   <div class="flash error activity-errors"><%= errors.join(' ') %></div>
 <% } %>
 
-<section class="activity-summary" aria-label="Activity summary">
-  <article class="activity-stat">
-    <span class="activity-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 7v5l3 2"></path></svg></span>
-    <div><small>Total activities</small><strong><%= Number(summary.total).toLocaleString() %></strong></div>
-  </article>
-  <article class="activity-stat">
-    <span class="activity-stat-icon inventory" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"></path><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21"></path></svg></span>
-    <div><small>Inventory</small><strong><%= Number(summary.inventory).toLocaleString() %></strong></div>
-  </article>
-  <article class="activity-stat">
-    <span class="activity-stat-icon admin" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a4.5 4.5 0 0 1 2.5 4v1"></path></svg></span>
-    <div><small>Administrative</small><strong><%= Number(summary.administrative).toLocaleString() %></strong></div>
-  </article>
-  <article class="activity-stat">
-    <span class="activity-stat-icon system" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
-    <div><small>System</small><strong><%= Number(summary.system).toLocaleString() %></strong></div>
-  </article>
-</section>
-<p class="activity-summary-note">Summary totals follow the selected date range.</p>
-
 <form class="card activity-filter-card" method="get" action="/activity-history">
   <div class="activity-search-row">
     <label class="activity-search-field">Search activities

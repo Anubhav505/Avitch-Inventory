@@ -42,16 +42,20 @@
                 </dl>
               </details>
             <% } %>
-            <% if(i.chemical_form){ %>
-              <div class="chemical-summary">
-                <span><%= i.chemical_form.toLowerCase() %></span>
-                <button type="button" class="chemical-batches-trigger" data-chemical-id="<%= i.chemical_id %>" data-chemical-name="<%= i.name %>">
-                  View <%= i.batch_count %> batch<%= Number(i.batch_count)===1?'':'es' %>
-                </button>
+            <% if(i.chemical_form||Number(i.minimum_stock)>0&&Number(i.product_available_quantity)<=Number(i.minimum_stock)){ %>
+              <div class="inventory-item-indicators">
+                <% if(i.chemical_form){ %>
+                  <div class="chemical-summary">
+                    <span><%= i.chemical_form.toLowerCase() %></span>
+                    <button type="button" class="chemical-batches-trigger" data-chemical-id="<%= i.chemical_id %>" data-chemical-name="<%= i.name %>">
+                      View <%= i.batch_count %> batch<%= Number(i.batch_count)===1?'':'es' %>
+                    </button>
+                  </div>
+                <% } %>
+                <% if(Number(i.minimum_stock)>0&&Number(i.product_available_quantity)<=Number(i.minimum_stock)){ %><span class="tag low-stock-tag">LOW STOCK · product available <%= i.product_available_quantity %> <%= i.unit %></span><% } %>
+                <% if(i.chemical_form&&daysToExpiry!==null&&daysToExpiry<0){ %><span class="tag">EXPIRED</span><% }else if(i.chemical_form&&daysToExpiry!==null&&daysToExpiry<=30){ %><span class="tag"><%= daysToExpiry===0?'EXPIRES TODAY':`EXPIRING IN ${daysToExpiry} DAYS` %></span><% } %>
               </div>
             <% } %>
-            <% if(Number(i.minimum_stock)>0&&Number(i.product_available_quantity)<=Number(i.minimum_stock)){ %><span class="tag low-stock-tag">LOW STOCK · product available <%= i.product_available_quantity %> <%= i.unit %></span><% } %>
-            <% if(i.chemical_form&&daysToExpiry!==null&&daysToExpiry<0){ %><span class="tag">EXPIRED</span><% }else if(i.chemical_form&&daysToExpiry!==null&&daysToExpiry<=30){ %><span class="tag"><%= daysToExpiry===0?'EXPIRES TODAY':`EXPIRING IN ${daysToExpiry} DAYS` %></span><% } %>
           </td>
           <td data-label="Type"><span class="tag"><%= i.chemical_form?'CHEMICAL':i.glassware_master_id?'GLASSWARE':i.equipment_master_id?'EQUIPMENT':i.item_type %></span></td>
           <td data-label="Stock balance">
@@ -65,11 +69,6 @@
           </td>
           <td class="actions" data-label="Actions">
             <% if(user.role_name==='Administrator'&&user.permissions.includes('AUDIT_VIEW')){ %><a href="/inventory/<%= i.id %>/history">History</a><% } %>
-            <% if(user.permissions.includes('INVENTORY_CREATE')&&i.status!=='RETIRED'){ %><a href="/inventory/<%= i.id %>/restock">Add stock</a><% } %>
-            <% if(user.permissions.includes('INVENTORY_UPDATE')&&i.status!=='RETIRED'){ %><a href="/inventory/<%= i.id %>/edit">Edit</a><% } %>
-            <% if(user.permissions.includes('INVENTORY_DELETE')&&i.status!=='RETIRED'){ %>
-              <form method="post" action="/inventory/<%= i.id %>/retire" data-item-name="<%= i.name %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link danger">Retire</button></form>
-            <% } %>
           </td>
         </tr>
       <% }) %>
@@ -92,60 +91,6 @@
     </div>
   </div>
 </dialog>
-<dialog class="retire-dialog" id="retire_dialog" aria-labelledby="retire_dialog_title">
-  <form method="dialog">
-    <div class="eyebrow">CONFIRM RETIREMENT</div>
-    <h2 id="retire_dialog_title">Retire inventory item?</h2>
-    <p class="muted">Type <strong>retire</strong> to confirm retiring <span id="retire_item_name"></span>.</p>
-    <label for="retire_confirmation">Confirmation<input id="retire_confirmation" autocomplete="off" placeholder="Type retire"></label>
-    <div class="retire-dialog-actions">
-      <button class="secondary" type="button" id="cancel_retire">Cancel</button>
-      <button class="primary retire-confirm-button" type="button" id="confirm_retire" disabled>Retire item</button>
-    </div>
-  </form>
-</dialog>
-<script>
-  const retireDialog = document.getElementById('retire_dialog');
-  const retireInput = document.getElementById('retire_confirmation');
-  const confirmRetireButton = document.getElementById('confirm_retire');
-  const retireItemName = document.getElementById('retire_item_name');
-  let pendingRetireForm = null;
-  let confirmedRetirement = false;
-
-  document.querySelectorAll('form[action$="/retire"]').forEach(form => {
-    form.addEventListener('submit', event => {
-      if (confirmedRetirement) {
-        confirmedRetirement = false;
-        return;
-      }
-      event.preventDefault();
-      pendingRetireForm = form;
-      retireItemName.textContent = form.dataset.itemName;
-      retireInput.value = '';
-      confirmRetireButton.disabled = true;
-      retireDialog.showModal();
-      retireInput.focus();
-    });
-  });
-
-  retireInput.addEventListener('input', () => {
-    confirmRetireButton.disabled = retireInput.value.trim().toLowerCase() !== 'retire';
-  });
-
-  document.getElementById('cancel_retire').addEventListener('click', () => retireDialog.close());
-  retireDialog.addEventListener('close', () => {
-    pendingRetireForm = null;
-  });
-
-  confirmRetireButton.addEventListener('click', () => {
-    if (!pendingRetireForm || retireInput.value.trim().toLowerCase() !== 'retire') return;
-    const form = pendingRetireForm;
-    pendingRetireForm = null;
-    retireDialog.close();
-    confirmedRetirement = true;
-    form.requestSubmit();
-  });
-</script>
 <script>
   const batchesDialog = document.getElementById('chemical_batches_dialog');
   const batchesTitle = document.getElementById('chemical_batches_title');
@@ -259,7 +204,7 @@
       const batchHeading = document.createElement('div');
       batchHeading.className = 'chemical-batch-heading';
       const heading = document.createElement('h3');
-      heading.textContent = batch.batch_number ? `Batch ${batch.batch_number}` : 'Batch';
+      heading.textContent = batch.batch_number ? `Batch : ${batch.batch_number}` : 'Batch';
       batchHeading.append(heading);
 
       const expiryStatus = getExpiryStatus(batch.expiry_date);

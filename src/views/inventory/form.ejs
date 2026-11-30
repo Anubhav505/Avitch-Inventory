@@ -50,14 +50,7 @@
     <% } else if(item.equipment_master_id){ %>
       <label>Equipment & instruments<input value="<%= item.equipment_master_name %>" readonly></label>
     <% } %>
-    <% if(item){ %>
-      <label>Item type
-        <select id="item_type" name="item_type" <%= item.glassware_master_id||item.equipment_master_id?'disabled':'' %>>
-          <option value="ASSET" <%= item.item_type==='ASSET'?'selected':'' %>>Asset</option>
-          <option value="CONSUMABLE" <%= item.item_type==='CONSUMABLE'?'selected':'' %>>Consumable</option>
-        </select>
-      </label>
-    <% } %>
+    <% if(item){ %><input type="hidden" id="item_type" name="item_type" value="<%= item.item_type %>"><% } %>
     <div class="span-2 chemical-selection-row" data-category-section="chemical" <%= item?'':'hidden' %>>
       <label class="chemical-type-field">Chemical type
         <select id="chemical_form" name="chemical_form" <%= item?.chemical_form?'disabled':'' %>>
@@ -148,16 +141,17 @@
     <label id="quantity_field" data-chemical-type-required <%= item?.chemical_form?'hidden':'' %>><%= item?'Quantity':'Qty received from vendor' %> *<input id="quantity" type="number" step="0.001" min="0.001" name="quantity" required value="<%= item?.quantity??1 %>" <%= item?'readonly':'' %>></label>
     <label id="stock_unit_field" data-chemical-type-required <%= item?.chemical_form?'hidden':'' %>>Unit *<input id="unit" name="unit" maxlength="30" value="<%= item?.unit||'Piece' %>" required <%= item?'readonly':'' %>></label>
     <label id="chemical_unit_field" data-chemical-type-required <%= item?.chemical_form?'':'hidden' %>>Package unit *
-      <select id="chemical_package_unit" name="packaging_type" required <%= item?'disabled':'' %>>
-        <% const selectedPackaging=item?.packaging_type||item?.unit||'Bottle'; %>
-        <% if(item?.chemical_form && !['Bottle','Box','Bag','Drum','Jar','Can','Tin','Pouch','Sachet','Packet','Vial','Ampoule','Tube','Carton','Case','Tray','Pack','Package','Kit','Set','Piece','Pair'].includes(selectedPackaging)){ %>
-          <option value="<%= selectedPackaging %>" selected><%= selectedPackaging %> (existing record)</option>
-        <% } %>
-        <% ['Bottle','Box','Bag','Drum','Jar','Can','Tin','Pouch','Sachet','Packet','Vial','Ampoule','Tube','Carton','Case','Tray','Pack','Package','Kit','Set','Piece','Pair'].forEach(x=>{ %>
-          <option value="<%= x %>" <%= selectedPackaging===x?'selected':'' %>><%= x %></option>
-        <% }) %>
-      </select>
-      <% if(item){ %><input type="hidden" name="packaging_type" value="<%= item.packaging_type||item.unit %>"><% } %>
+      <% const selectedPackaging=item?.packaging_type||item?.unit||'Bottle'; %>
+      <% if(item){ %>
+        <input id="chemical_package_unit" value="<%= selectedPackaging %>" readonly>
+        <input type="hidden" name="packaging_type" value="<%= selectedPackaging %>">
+      <% }else{ %>
+        <select id="chemical_package_unit" name="packaging_type" required>
+          <% ['Bottle','Box','Bag','Drum','Jar','Can','Tin','Pouch','Sachet','Packet','Vial','Ampoule','Tube','Carton','Case','Tray','Pack','Package','Kit','Set','Piece','Pair'].forEach(x=>{ %>
+            <option value="<%= x %>" <%= selectedPackaging===x?'selected':'' %>><%= x %></option>
+          <% }) %>
+        </select>
+      <% } %>
     </label>
     <%- include('../partials/master-autocomplete', {
       label: 'Vendor name',
@@ -202,27 +196,6 @@
     <div class="span-2 form-actions" data-chemical-type-required><button class="primary">Save inventory</button><a class="secondary button" href="/inventory">Cancel</a></div>
   </form>
 </section>
-<% if(item&&user.permissions.includes('INVENTORY_UPDATE')&&item.status!=='RETIRED'){ %>
-  <section class="card stock-maintenance-card">
-    <div class="card-head"><div><div class="eyebrow">STOCK CONTROL</div><h2>Adjust or dispose of central stock</h2><p class="muted">Each change is recorded in the inventory transaction ledger.</p></div></div>
-    <div class="stock-maintenance-grid">
-      <form method="post" action="/inventory/<%= item.id %>/adjust" class="stack">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <h3>Adjust stock</h3>
-        <label>Quantity change (+ or −)<input type="number" step="<%= item.chemical_form?'1':'0.001' %>" min="<%= item.chemical_form?'-'+item.quantity:'-'+item.quantity %>" name="delta" required placeholder="e.g. 2 or -1"></label>
-        <label>Reason *<input name="note" maxlength="500" required></label>
-        <button class="secondary">Record adjustment</button>
-      </form>
-      <form method="post" action="/inventory/<%= item.id %>/dispose" class="stack">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <h3>Dispose of stock</h3>
-        <label>Quantity *<input type="number" step="<%= item.chemical_form?'1':'0.001' %>" min="<%= item.chemical_form?'1':'0.001' %>" max="<%= item.quantity %>" name="quantity" required></label>
-        <label>Reason *<input name="note" maxlength="500" required></label>
-        <button class="secondary danger">Record disposal</button>
-      </form>
-    </div>
-  </section>
-<% } %>
 <script>
   const chemicalForm = document.getElementById('chemical_form');
   const chemicalFields = document.getElementById('chemical_fields');
@@ -277,7 +250,7 @@
       });
     });
     unit.disabled = locked || (Boolean(chemicalForm.value) && isNewInventory);
-    chemicalPackageUnit.disabled = locked || !chemicalForm.value || !isNewInventory;
+    chemicalPackageUnit.disabled = locked || !chemicalForm.value;
     if (!locked && chemicalTypeWarning) chemicalTypeWarning.hidden = true;
   }
 
@@ -644,9 +617,11 @@
         itemType.disabled = false;
       }
       itemType.value = 'CONSUMABLE';
-      if (unit.value === 'Piece') unit.value = 'Bottle';
-      chemicalPackageUnit.value = unit.value;
-      unit.value = chemicalPackageUnit.value;
+      if (isNewInventory) {
+        if (unit.value === 'Piece') unit.value = 'Bottle';
+        chemicalPackageUnit.value = unit.value;
+        unit.value = chemicalPackageUnit.value;
+      }
       const validUnits = chemicalForm.value === 'LIQUID' ? ['ml', 'L'] : ['mg', 'g', 'kg'];
       if (!validUnits.includes(capacityUnit.value)) {
         capacityUnit.value = chemicalForm.value === 'LIQUID' ? 'ml' : 'g';

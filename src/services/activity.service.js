@@ -162,18 +162,7 @@ function whereFor(filters, includeSearch = true) {
 
 async function list(rawQuery) {
   const { filters, errors } = normalizeFilters(rawQuery);
-  const dateFilters = { ...filters, category: '', action: '', actor: '', q: '' };
-  const dateWhere = whereFor(dateFilters, false);
   const allWhere = whereFor(filters);
-
-  const [summaryRows] = await db.query(`
-    SELECT COUNT(*) AS total,
-      COALESCE(SUM(category='Inventory'),0) AS inventory,
-      COALESCE(SUM(category='Administrative'),0) AS administrative,
-      COALESCE(SUM(category='System'),0) AS system_total
-    FROM (${ACTIVITY_SQL}) activity
-    ${dateWhere.sql}
-  `, dateWhere.params);
 
   const [countRows] = await db.query(`
     SELECT COUNT(*) AS total
@@ -209,7 +198,6 @@ async function list(rawQuery) {
     filters,
     errors,
     rows,
-    summary: { ...summaryRows[0], system: summaryRows[0].system_total },
     total,
     pageCount,
     pageSize: PAGE_SIZE,

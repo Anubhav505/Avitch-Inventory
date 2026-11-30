@@ -6,16 +6,21 @@
     </div>
 </div>
 
+<form class="toolbar" method="get" action="/inventory/batches">
+    <input type="search" name="q" value="<%= query %>" placeholder="Search batch number" aria-label="Search batch number">
+    <button class="secondary">Search</button>
+</form>
+
 <section class="card batch-record-list">
     <% if (!batches.length) { %>
         <div class="empty">
-            No chemical batches with batch numbers have been entered yet.
+            <%= query ? 'No matching batch records.' : 'No chemical batches with batch numbers have been entered yet.' %>
         </div>
     <% } else { %>
         <% batches.forEach(batch => { %>
             <article class="batch-record-card">
                 <div>
-                    <h2>Batch <%= batch.batch_number %></h2>
+                    <h2>Batch : <%= batch.batch_number %></h2>
 
                     <p class="muted">
                         <%= batch.chemical_count %> chemicals ·

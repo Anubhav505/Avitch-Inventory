@@ -468,7 +468,14 @@ async function chemicalBatches(rawChemicalId) {
   };
 }
 
-async function batchReceivingRecords() {
+async function batchReceivingRecords(search) {
+  const params = [];
+  let filter = '';
+  if (search) {
+    filter = ' AND i.batch_number LIKE ?';
+    params.push(`%${search}%`);
+  }
+
   const [rows] = await db.query(`
     SELECT i.batch_number,
            COUNT(*) AS line_count,
@@ -478,9 +485,10 @@ async function batchReceivingRecords() {
     FROM inventory_items i
     WHERE i.chemical_form IS NOT NULL
       AND i.batch_number IS NOT NULL
+      ${filter}
     GROUP BY i.batch_number
     ORDER BY i.batch_number ASC
-  `);
+  `, params);
   return rows;
 }
 
@@ -716,351 +724,6 @@ async function create(data, user) {
   await audit(user.id, 'INVENTORY_CREATED', 'inventory_items', inventoryId, {
     asset_code: assetCode,
   }, user.ip);
-}
-
-async function restock(id, rawQuantity, user) {
-  const conn = await db.getConnection();
-
-  try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query(
-      'SELECT * FROM inventory_items WHERE id=? FOR UPDATE',
-      [id]
-    );
-    if (!rows.length) throw new Error('NOT_FOUND');
-    const item = rows[0];
-    if (item.status === 'RETIRED') throw new Error('RETIRED_ITEM');
-    if (!['AVAILABLE', 'ASSIGNED'].includes(item.status)) throw new Error('STOCK_NOT_AVAILABLE');
-
-    const chemical = Boolean(item.chemical_form);
-    let quantity = normalizeStockQuantity(rawQuantity, chemical);
-    if (chemical) {
-      if (!Number.isInteger(Number(rawQuantity))) throw new Error('INVALID_QUANTITY');
-      quantity = quantity * Number(item.container_capacity);
-      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
-        throw new Error('INVALID_QUANTITY');
-      }
-    }
-    const balance = Number(item.quantity) + quantity;
-    if (balance > MAX_QUANTITY) throw new Error('STOCK_LIMIT');
-    await conn.query(
-      `UPDATE inventory_items
-       SET quantity=?,
-           package_count=CASE WHEN chemical_form IS NOT NULL THEN COALESCE(package_count,0)+? ELSE package_count END,
-           status='AVAILABLE'
-       WHERE id=?`,
-      [balance, chemical ? Number(rawQuantity) : 0, id]
-    );
-    await conn.query(
-      'INSERT INTO inventory_transactions(inventory_id,actor_id,action,quantity,unit,details) VALUES(?,?,?,?,?,?)',
-      [id, user.id, 'ADD', quantity, item.unit, JSON.stringify({
-        restock: true,
-        batch_number: item.batch_number,
-        expiry_date: item.expiry_date,
-        container_capacity: item.container_capacity,
-        container_unit: item.container_unit,
-        balance_after: balance
-      })]
-    );
-    if (chemical) {
-      await conn.query(`
-        INSERT INTO inventory_stock_receipts(
-          inventory_id,package_count,package_capacity,measurement_unit,received_quantity,
-          packaging_type,receipt_date,created_by
-        ) VALUES(?,?,?,?,?,?,CURDATE(),?)
-      `, [
-        id, rawQuantity, item.container_capacity,
-        item.container_unit || item.unit, quantity,
-        item.packaging_type || item.unit, user.id
-      ]);
-    }
-    await conn.commit();
-    await audit(user.id, 'INVENTORY_RESTOCKED', 'inventory_items', id, {
-      quantity,
-      unit: item.unit,
-      balance_after: balance
-    }, user.ip);
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-}
-
-async function adjustStock(id, rawDelta, note, user) {
-  const adjustmentNote = String(note || '').trim();
-  if (!adjustmentNote || adjustmentNote.length > 500) throw new Error('INVALID_REMARKS');
-  const raw = String(rawDelta || '').trim();
-  if (!/^-?(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(raw)) throw new Error('INVALID_QUANTITY');
-  const delta = Number(raw);
-  if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 999999999.999) {
-    throw new Error('INVALID_QUANTITY');
-  }
-  const conn = await db.getConnection();
-  let item;
-  let balanceAfter;
-  try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query('SELECT * FROM inventory_items WHERE id=? FOR UPDATE', [id]);
-    if (!rows.length) throw new Error('NOT_FOUND');
-    item = rows[0];
-    if (item.status === 'RETIRED') throw new Error('RETIRED_ITEM');
-    if (item.chemical_form && !Number.isInteger(delta)) throw new Error('INVALID_QUANTITY');
-    balanceAfter = Number(item.quantity) + delta;
-    if (balanceAfter < 0) throw new Error('INSUFFICIENT');
-    if (balanceAfter > MAX_QUANTITY) throw new Error('STOCK_LIMIT');
-
-    await conn.query(`
-      UPDATE inventory_items
-      SET quantity=?,
-          status=CASE WHEN ?>0 AND status='ASSIGNED' THEN 'AVAILABLE' ELSE status END
-      WHERE id=?
-    `, [balanceAfter, delta, id]);
-    await conn.query(`
-      INSERT INTO inventory_transactions(inventory_id,actor_id,action,quantity,unit,details)
-      VALUES(?,?,'ADJUST',?,?,?)
-    `, [id, user.id, delta, item.unit, JSON.stringify({
-      note: adjustmentNote,
-      balance_after: balanceAfter
-    })]);
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-  await audit(user.id, 'INVENTORY_ADJUSTED', 'inventory_items', id, {
-    quantity: delta,
-    unit: item.unit,
-    balance_after: balanceAfter,
-    note: adjustmentNote
-  }, user.ip);
-}
-
-async function disposeStock(id, rawQuantity, note, user) {
-  const disposalNote = String(note || '').trim();
-  if (!disposalNote || disposalNote.length > 500) throw new Error('INVALID_REMARKS');
-  const conn = await db.getConnection();
-  let item;
-  let quantity;
-  let balanceAfter;
-  try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query('SELECT * FROM inventory_items WHERE id=? FOR UPDATE', [id]);
-    if (!rows.length) throw new Error('NOT_FOUND');
-    item = rows[0];
-    if (item.status === 'RETIRED') throw new Error('RETIRED_ITEM');
-    quantity = normalizeStockQuantity(rawQuantity, Boolean(item.chemical_form));
-    if (quantity > Number(item.quantity)) throw new Error('INSUFFICIENT');
-    balanceAfter = Number(item.quantity) - quantity;
-
-    await conn.query('UPDATE inventory_items SET quantity=? WHERE id=?', [balanceAfter, id]);
-    await conn.query(`
-      INSERT INTO inventory_transactions(inventory_id,actor_id,action,quantity,unit,details)
-      VALUES(?,?,'DISPOSE',?,?,?)
-    `, [id, user.id, quantity, item.unit, JSON.stringify({
-      note: disposalNote,
-      balance_after: balanceAfter
-    })]);
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-  await audit(user.id, 'INVENTORY_DISPOSED', 'inventory_items', id, {
-    quantity,
-    unit: item.unit,
-    balance_after: balanceAfter,
-    note: disposalNote
-  }, user.ip);
-}
-
-async function update(id, data, user) {
-  const conn = await db.getConnection();
-  let old;
-  try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query(`
-      SELECT i.*,p.name AS product_name,p.item_type AS product_item_type,p.unit AS product_unit,p.minimum_stock,
-             gm.name AS glassware_master_name,em.name AS equipment_master_name
-      FROM inventory_items i
-      JOIN inventory_products p ON p.id=i.product_id
-      LEFT JOIN glassware_master gm ON gm.id=i.glassware_master_id
-      LEFT JOIN equipment_instrument_master em ON em.id=i.equipment_master_id
-      WHERE i.id=? FOR UPDATE
-    `, [id]);
-    if (!rows.length) throw new Error('NOT_FOUND');
-    old = rows[0];
-    if (old.status === 'RETIRED') throw new Error('RETIRED_ITEM');
-    const chemicalForm = String(data.chemical_form || '').toUpperCase();
-    const chemicalMaster = chemicalForm
-      ? await selectedMaster(conn, 'chemical_master', data.chemical_id, true, 'INVALID_CHEMICAL_MASTER')
-      : null;
-    if (chemicalMaster) {
-      const [masterRows] = await conn.query(
-        'SELECT id,chemical_type FROM chemical_master WHERE id=?',
-        [chemicalMaster.id]
-      );
-      if (masterRows[0]?.chemical_type && masterRows[0].chemical_type !== chemicalForm) {
-        throw new Error('CHEMICAL_TYPE_MISMATCH');
-      }
-    }
-    const vendorMaster = await selectedMaster(conn, 'vendor_master', data.vendor_id, false, 'INVALID_VENDOR_MASTER');
-    const chemical = chemicalDetails(data, chemicalMaster?.name, old.unit);
-    const inventoryMaster = old.glassware_master_id
-      ? { name: old.glassware_master_name }
-      : old.equipment_master_id
-        ? { name: old.equipment_master_name }
-        : null;
-    const name = chemical
-      ? chemicalMaster.name
-      : inventoryMaster?.name || String(data.name || '').trim();
-    if (!name || name.length > 150) throw new Error('INVALID_ITEM_NAME');
-    const itemType = chemical || (!inventoryMaster && data.item_type === 'CONSUMABLE') ? 'CONSUMABLE' : 'ASSET';
-    const minimumStock = old.minimum_stock;
-    const masterDetails = inventoryMasterDetails(
-      data,
-      old.glassware_master_id ? 'glassware' : old.equipment_master_id ? 'equipment' : null
-    );
-    if (Boolean(chemical) !== Boolean(old.chemical_form)) throw new Error('CHEMICAL_TYPE_IMMUTABLE');
-    const stockUnit = chemical ? chemical.packageUnit : data.unit || old.unit;
-    if (stockUnit !== old.unit) throw new Error('ITEM_UNIT_IMMUTABLE');
-    if (itemType !== old.item_type) {
-      const [[assignmentCount]] = await conn.query(
-        'SELECT COUNT(*) AS count FROM inventory_assignments WHERE inventory_id=?',
-        [id]
-      );
-      if (Number(assignmentCount.count) > 0) throw new Error('ITEM_TYPE_IMMUTABLE');
-    }
-
-    if (chemical) {
-      const [[assignmentCount]] = await conn.query(
-        'SELECT COUNT(*) AS count FROM inventory_assignments WHERE inventory_id=?',
-        [id]
-      );
-      if (Number(assignmentCount.count) > 0 && (
-        chemical.form !== old.chemical_form ||
-        Number(chemicalMaster.id) !== Number(old.chemical_id) ||
-        name !== (old.chemical_master_name || old.name) ||
-        chemical.batchNumber !== old.batch_number ||
-        chemical.expiryDate !== old.expiry_date ||
-        Number(chemical.capacity) !== Number(old.container_capacity) ||
-        chemical.unit !== old.container_unit
-      )) {
-        throw new Error('CHEMICAL_STOCK_METADATA_LOCKED');
-      }
-    }
-
-    const productId = await productIdFor(conn, name, itemType, stockUnit, minimumStock);
-    const receivedDate = String(data.received_date || '').trim();
-    const vendorName = vendorMaster?.name || null;
-    const vendorBillNo = String(data.vendor_bill_no || '').trim();
-    const makeGrade = String(data.make_grade || '').trim();
-    const receivedBy = await validateReceivedBy(conn, data.received_by, user, old.received_by);
-
-    await conn.query(`
-      UPDATE inventory_items SET
-        product_id=?,chemical_id=?,vendor_id=?,glassware_master_id=?,equipment_master_id=?,name=?,item_type=?,description=?,serial_number=?,
-        unit=?,location=?,batch_number=?,manufacturer=?,
-        vendor_name=?,vendor_bill_no=?,make_grade=?,received_by=?,received_date=?,expiry_date=?,
-        glassware_type=?,capacity=?,capacity_unit=?,material=?,glass_class=?,graduation=?,
-        equipment_type=?,model_number=?,technical_specifications=?,calibration_required=?,calibration_frequency=?,warranty_applicable=?,
-        chemical_form=?,container_capacity=?,container_unit=?
-      WHERE id=?
-    `, [
-      productId,
-      chemicalMaster?.id || null,
-      vendorMaster?.id || null,
-      old.glassware_master_id || null,
-      old.equipment_master_id || null,
-      name,
-      itemType,
-      data.description || null,
-      data.serial_number || old.serial_number || null,
-      stockUnit,
-      data.location || old.location || null,
-      chemical ? chemical.batchNumber : data.batch_number || null,
-      data.manufacturer || null,
-      vendorName || null,
-      vendorBillNo || null,
-      makeGrade || null,
-      receivedBy || null,
-      receivedDate || null,
-      chemical ? chemical.expiryDate : data.expiry_date || null,
-      masterDetails.glassware_type,
-      masterDetails.capacity,
-      masterDetails.capacity_unit,
-      masterDetails.material,
-      masterDetails.glass_class,
-      masterDetails.graduation,
-      masterDetails.equipment_type,
-      masterDetails.model_number,
-      masterDetails.technical_specifications,
-      masterDetails.calibration_required,
-      masterDetails.calibration_frequency,
-      masterDetails.warranty_applicable,
-      chemical?.form || null,
-      chemical?.capacity || null,
-      chemical?.unit || null,
-      id
-    ]);
-
-    await conn.query(
-      'INSERT INTO inventory_transactions(inventory_id,actor_id,action,details) VALUES(?,?,?,?)',
-      [id, user.id, 'UPDATE', JSON.stringify({ before: old, after: data })]
-    );
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-  await audit(user.id, 'INVENTORY_UPDATED', 'inventory_items', id, {
-    asset_code: old.asset_code
-  }, user.ip);
-}
-
-async function retire(id, user) {
-  const conn = await db.getConnection();
-  let item;
-  try {
-    await conn.beginTransaction();
-    const [rows] = await conn.query('SELECT * FROM inventory_items WHERE id=? FOR UPDATE', [id]);
-    if (!rows.length) throw new Error('NOT_FOUND');
-    item = rows[0];
-    if (item.status === 'RETIRED') {
-      await conn.commit();
-      return;
-    }
-    const [[active]] = await conn.query(`
-      SELECT COALESCE(SUM(CASE
-        WHEN action='ASSIGN' THEN quantity
-        WHEN action IN ('CONSUME','RETURN') THEN -quantity
-        ELSE 0
-      END),0) AS balance
-      FROM inventory_transactions
-      WHERE inventory_id=? AND assignment_id IS NOT NULL
-    `, [id]);
-    if (Number(active.balance) > 0) throw new Error('RETURN_ACTIVE_ASSIGNMENTS');
-
-    await conn.query("UPDATE inventory_items SET status='RETIRED' WHERE id=?", [id]);
-    await conn.query(
-      'INSERT INTO inventory_transactions(inventory_id,actor_id,action,details) VALUES(?,?,?,?)',
-      [id, user.id, 'RETIRE', JSON.stringify({ previous_status: item.status })]
-    );
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-  await audit(user.id, 'INVENTORY_RETIRED', 'inventory_items', id, null, user.ip);
 }
 
 async function assign(id, employeeId, rawQuantity, remarks, actor) {
@@ -1323,11 +986,6 @@ module.exports = {
   batchReceivingRecords,
   batchReceivingRecord,
   create,
-  restock,
-  adjustStock,
-  disposeStock,
-  update,
-  retire,
   assign,
   consumeAssignment,
   returnAssignment,

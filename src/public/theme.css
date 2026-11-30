@@ -216,10 +216,6 @@ html[data-theme="night"] .expiry-badge.expired {
   color: #ffaaa2;
 }
 
-html[data-theme="night"] .retire-dialog {
-  background: var(--panel);
-}
-
 html[data-theme="night"] .user-delete-confirm {
   background: #ff9188;
   border-color: #ff9188;

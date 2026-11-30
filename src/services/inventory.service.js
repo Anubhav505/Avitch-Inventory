@@ -409,7 +409,7 @@ async function chemicalBatches(rawChemicalId) {
   if (!chemicals.length) throw new Error('NOT_FOUND');
 
   const [batches] = await db.query(`
-    SELECT i.id,i.asset_code,i.batch_number,i.packaging_type,i.package_count,
+    SELECT i.id,i.batch_number,i.packaging_type,i.package_count,
            i.container_capacity,i.container_unit,i.quantity,i.unit,i.status,
            i.expiry_date,i.received_date,i.manufacturer,i.location,
            COALESCE(v.name,i.vendor_name) AS vendor_name,i.vendor_bill_no,
@@ -468,7 +468,7 @@ async function chemicalBatches(rawChemicalId) {
   };
 }
 
-async function batchReceivingRecords(search) {
+async function batchRecords(search) {
   const params = [];
   let filter = '';
   if (search) {
@@ -492,15 +492,15 @@ async function batchReceivingRecords(search) {
   return rows;
 }
 
-async function batchReceivingRecord(batchNumber) {
+async function batchRecord(batchNumber) {
   const batch = String(batchNumber || '').trim();
   if (!batch || batch.length > 100) throw new Error('INVALID_BATCH');
 
   const [lines] = await db.query(`
-    SELECT i.id,i.asset_code,COALESCE(c.name,i.name) AS name,i.chemical_form,i.batch_number,
+    SELECT i.id,COALESCE(c.name,i.name) AS name,i.chemical_form,i.batch_number,
            COALESCE(v.name,i.vendor_name) AS vendor_name,i.vendor_bill_no,i.received_date,i.received_by,
            i.make_grade,i.manufacturer,i.expiry_date,i.location,
-           i.quantity,i.unit,i.container_capacity,i.container_unit,
+           i.quantity,i.unit,i.container_capacity,i.container_unit,i.packaging_type,
            COALESCE((
              SELECT SUM(
                CASE
@@ -522,7 +522,33 @@ async function batchReceivingRecord(batchNumber) {
 
   return {
     batch_number: batch,
-    lines
+    lines: lines.map(line => {
+      const stockUnit = normalizeUnit(line.unit);
+      const containerUnit = normalizeUnit(line.container_unit);
+      const containerCapacity = Number(line.container_capacity);
+      const receivedBaseQuantity = stockUnit
+        ? toBaseUnit(line.quantity_received, stockUnit)
+        : null;
+      const packageCapacityBase = containerUnit && containerCapacity > 0
+        ? toBaseUnit(containerCapacity, containerUnit)
+        : null;
+      const packageCount = receivedBaseQuantity !== null && packageCapacityBase
+        ? Number((receivedBaseQuantity / packageCapacityBase).toFixed(3))
+        : null;
+      const packagingType = String(line.packaging_type || 'package').trim().toLowerCase();
+      return {
+        ...line,
+        package_size_display: packageCapacityBase
+          ? `${containerCapacity.toLocaleString()} ${containerUnit} per ${packagingType}`
+          : '—',
+        quantity_received_display: packageCount === null
+          ? '—'
+          : `${packageCount.toLocaleString()} ${packageCount === 1 ? packagingType : pluralPackagingType(packagingType)}`,
+        total_received_display: receivedBaseQuantity === null
+          ? `${Number(line.quantity_received).toLocaleString()} ${line.unit || ''}`.trim()
+          : formatBaseQuantity(receivedBaseQuantity, line.chemical_form)
+      };
+    })
   };
 }
 
@@ -921,7 +947,7 @@ async function assignments(user, employeeId) {
     params.push(parsedId);
   }
   const [rows] = await db.query(`
-    SELECT a.*,i.asset_code,i.name AS item_name,i.item_type,i.location,
+    SELECT a.*,i.name AS item_name,i.serial_number,i.item_type,i.location,
            COALESCE(b.balance,0) AS remaining_quantity,
            COALESCE(e.name,u.name) AS employee_name,
            COALESCE(e.employee_code,u.employee_code) AS employee_code,
@@ -949,7 +975,7 @@ async function assignments(user, employeeId) {
 
 async function transactions(user) {
   const [rows] = await db.query(`
-    SELECT t.*,i.asset_code,i.name AS item_name,
+    SELECT t.*,i.name AS item_name,
            COALESCE(actor.name,'Deleted user') AS actor_name,COALESCE(e.name,u.name) AS affected_user
     FROM inventory_transactions t
     JOIN inventory_items i ON i.id=t.inventory_id
@@ -966,7 +992,7 @@ async function transactionsForItem(user, inventoryId) {
   if (!item) throw new Error('NOT_FOUND');
 
   const [rows] = await db.query(`
-    SELECT t.*,i.asset_code,i.name AS item_name,
+    SELECT t.*,i.name AS item_name,
            COALESCE(actor.name,'Deleted user') AS actor_name,COALESCE(e.name,u.name) AS affected_user
     FROM inventory_transactions t
     JOIN inventory_items i ON i.id=t.inventory_id
@@ -983,8 +1009,8 @@ module.exports = {
   list,
   get,
   chemicalBatches,
-  batchReceivingRecords,
-  batchReceivingRecord,
+  batchRecords,
+  batchRecord,
   create,
   assign,
   consumeAssignment,

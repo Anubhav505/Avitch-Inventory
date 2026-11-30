@@ -52,7 +52,7 @@ async function dashboard() {
   const [employeeBalances] = await db.query(`
     SELECT a.employee_id,e.employee_code,
            COALESCE(e.name,u.name,'Deleted employee') AS employee_name,
-           i.id AS inventory_id,i.product_id,i.name AS item_name,i.asset_code,a.unit,
+           i.id AS inventory_id,i.product_id,i.name AS item_name,a.unit,
            SUM(b.balance) AS quantity
     FROM inventory_assignments a
     JOIN inventory_items i ON i.id=a.inventory_id
@@ -60,8 +60,8 @@ async function dashboard() {
     LEFT JOIN employees e ON e.id=a.employee_id
     LEFT JOIN users u ON u.id=a.user_id
     WHERE b.balance>0
-    GROUP BY a.employee_id,e.employee_code,e.name,u.name,i.product_id,
-             i.name,i.asset_code,a.unit
+    GROUP BY a.employee_id,e.employee_code,e.name,u.name,i.id,i.product_id,
+             i.name,a.unit
     ORDER BY employee_name,i.name
     LIMIT 100
   `);
@@ -83,7 +83,7 @@ async function dashboard() {
   `);
 
   const [expiringBatches] = await db.query(`
-    SELECT i.id,i.product_id,i.name,i.asset_code,i.batch_number,i.unit,
+    SELECT i.id,i.product_id,i.name,i.batch_number,i.unit,
            i.quantity AS central_quantity,i.status,i.location,
            DATE_FORMAT(i.expiry_date,'%Y-%m-%d') AS expiry_date,
            DATEDIFF(i.expiry_date,CURDATE()) AS days_to_expiry,
@@ -105,7 +105,7 @@ async function dashboard() {
 
   const [recentActivity] = await db.query(`
     SELECT t.id,t.action,t.quantity,t.unit,t.created_at,t.details,
-           i.id AS inventory_id,i.name AS item_name,i.asset_code,
+           i.id AS inventory_id,i.name AS item_name,
            COALESCE(e.name,u.name) AS employee_name,
            COALESCE(actor.name,'Deleted user') AS actor_name
     FROM inventory_transactions t

@@ -86,7 +86,7 @@ The issue tracking keeps the operational information from the issue register:
 - Issuing containers automatically deducts them from the balance. Each issue records who issued it, who received it, when, its batch/expiry/package details and the balance afterwards.
 - Chemicals are consumables: consumption can be recorded against each employee issue, but chemical returns are not permitted.
 - Expiry dates and batches are visible in inventory and issue records for traceability.
-- Inventory provides one printable batch receiving confirmation per batch number, branded for AVITECH NUTRITION PVT. LTD. and listing all chemical stock lines with that batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
+- Inventory provides one printable batch record per batch number, branded for AVITECH NUTRITION PVT. LTD. and listing all chemical stock lines with that batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
 
 ## Setup
 

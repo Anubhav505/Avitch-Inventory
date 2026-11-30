@@ -1,9 +1,5 @@
 <div class="page-head">
-    <div>
-        <p class="muted">
-            Each record groups all chemicals that share a batch number.
-        </p>
-    </div>
+    <h1>Batch records</h1>
 </div>
 
 <form class="toolbar" method="get" action="/inventory/batches">
@@ -38,7 +34,7 @@
                 </div>
 
                 <a
-                    href="/inventory/batches/receiving-record?batch_number=<%= encodeURIComponent(batch.batch_number) %>"
+                    href="/inventory/batches/record?batch_number=<%= encodeURIComponent(batch.batch_number) %>"
                     class="primary button"
                 >
                     Open batch record

@@ -20,7 +20,6 @@ const ACTIVITY_SQL = `
       ELSE 'Inventory activity'
     END AS activity,
     i.name AS record_name,
-    i.asset_code AS record_identifier,
     t.quantity,
     t.unit,
     COALESCE(e.name, affected_user.name) AS affected_user,
@@ -54,7 +53,6 @@ const ACTIVITY_SQL = `
     COALESCE(entity_user.name, JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.name')),
       chemical.name, vendor.name, employee.name, audit_inventory.name,
       JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.username')), a.entity_type) AS record_name,
-    COALESCE(audit_inventory.asset_code, a.entity_id) AS record_identifier,
     CASE WHEN a.action IN (
       'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
       'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
@@ -148,7 +146,7 @@ function whereFor(filters, includeSearch = true) {
   if (includeSearch && filters.q) {
     const pattern = `%${filters.q}%`;
     conditions.push(`CONCAT_WS(' ',
-      activity.record_name, activity.record_identifier, activity.action,
+      activity.record_name, activity.action,
       activity.activity, activity.actor_name, activity.affected_user,
       activity.search_text
     ) LIKE ?`);

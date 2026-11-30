@@ -5,7 +5,7 @@ function historyDetails(details, unit) {
     try {
       value = JSON.parse(value);
     } catch (error) {
-      return [{ label: 'Details', value }];
+      return [{ label: 'Details', value: 'Details are unavailable.' }];
     }
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -13,7 +13,6 @@ function historyDetails(details, unit) {
   }
 
   const labels = {
-    asset_code: 'Asset code',
     batch_number: 'Batch',
     expiry_date: 'Expiry date',
     balance_after: 'Remaining balance',
@@ -36,7 +35,7 @@ function historyDetails(details, unit) {
   if (value.before && value.after && typeof value.before === 'object' && typeof value.after === 'object') {
     const keys = new Set([...Object.keys(value.before), ...Object.keys(value.after)]);
     for (const key of keys) {
-      if (JSON.stringify(value.before[key]) !== JSON.stringify(value.after[key])) {
+      if (key !== 'asset_code' && JSON.stringify(value.before[key]) !== JSON.stringify(value.after[key])) {
         entries.push({
           label: labels[key] || key.replace(/_/g, ' '),
           value: `${displayValue(value.before[key], key)} → ${displayValue(value.after[key], key)}`
@@ -47,7 +46,7 @@ function historyDetails(details, unit) {
   }
 
   for (const [key, entry] of Object.entries(value)) {
-    if (key === 'restock' || key === 'assignment_id') continue;
+    if (key === 'restock' || key === 'assignment_id' || key === 'asset_code') continue;
     entries.push({
       label: labels[key] || key.replace(/_/g, ' '),
       value: displayValue(entry, key)
@@ -62,7 +61,7 @@ function historyDetails(details, unit) {
 <p id="history_search_status" class="history-search-status" aria-live="polite" hidden></p>
 <section class="card"><table><thead><tr><th>Date</th><th>Item</th><th>Action</th><th>Quantity</th><th>User</th><th>Actor</th><th>Details</th></tr></thead><tbody id="history_rows">
 <% if(!rows.length){ %><tr><td colspan="7" class="empty">No transactions found.</td></tr><% } %>
-<% rows.forEach(r=>{ const details=historyDetails(r.details,r.unit); %><tr class="history-row"><td><%= r.created_at %></td><td><strong><%= r.item_name %></strong><small><%= r.asset_code %></small></td><td><span class="tag"><%= ({ADD:'Stock Added',ASSIGN:'Stock Assigned',CONSUME:'Stock Consumed',RETURN:'Stock Returned',ADJUST:'Stock Adjusted',DISPOSE:'Stock Disposed',UPDATE:'Item Updated',STATUS_CHANGE:'Status Changed',RETIRE:'Retired'})[r.action]||r.action %></span></td><td><%= r.quantity??'—' %> <%= r.unit||'' %></td><td><%= r.affected_user||'—' %></td><td><%= r.actor_name %></td><td class="history-details"><% if(details.length){ %><dl><% details.forEach(detail=>{ %><div><dt><%= detail.label %></dt><dd><%= detail.value %></dd></div><% }) %></dl><% }else{ %>—<% } %></td></tr><% }) %></tbody></table></section>
+<% rows.forEach(r=>{ const details=historyDetails(r.details,r.unit); %><tr class="history-row"><td><%= r.created_at %></td><td><strong><%= r.item_name %></strong></td><td><span class="tag"><%= ({ADD:'Stock Added',ASSIGN:'Stock Assigned',CONSUME:'Stock Consumed',RETURN:'Stock Returned',ADJUST:'Stock Adjusted',DISPOSE:'Stock Disposed',UPDATE:'Item Updated',STATUS_CHANGE:'Status Changed',RETIRE:'Retired'})[r.action]||r.action %></span></td><td><%= r.quantity??'—' %> <%= r.unit||'' %></td><td><%= r.affected_user||'—' %></td><td><%= r.actor_name %></td><td class="history-details"><% if(details.length){ %><dl><% details.forEach(detail=>{ %><div><dt><%= detail.label %></dt><dd><%= detail.value %></dd></div><% }) %></dl><% }else{ %>—<% } %></td></tr><% }) %></tbody></table></section>
 <script>
   const historySearch = document.getElementById('history_search');
   const historyRows = [...document.querySelectorAll('.history-row')];

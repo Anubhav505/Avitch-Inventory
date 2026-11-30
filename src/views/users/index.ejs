@@ -5,7 +5,7 @@
   <button class="team-toast-close" type="button" aria-label="Dismiss notification" data-dismiss-toast>&times;</button>
 </div>
 <% } %>
-<div class="page-head"><div><div class="eyebrow">INVENTORY TEAM</div><h1>Inventory Team</h1><p class="muted">Manage team members' application accounts and roles.</p></div><% if(user.permissions.includes('USERS_MANAGE')){ %><a class="primary button" href="/users/new">Add user</a><% } %></div>
+<div class="page-head"><div><h1>Inventory Team</h1></div><% if(user.permissions.includes('USERS_MANAGE')){ %><a class="primary button" href="/users/new">Add user</a><% } %></div>
 <div class="team-page team-table-container">
 <table class="team-table" aria-label="Inventory team members">
 <thead><tr><th scope="col">Team member</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" aria-label="Actions"></th></tr></thead>

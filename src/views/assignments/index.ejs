@@ -1,8 +1,6 @@
 <div class="page-head assignments-page-head">
   <div>
-    <div class="eyebrow">EMPLOYEE STOCK BALANCES</div>
     <h1>Assignments</h1>
-    <p class="muted">Issued quantities and each employee’s remaining balance.</p>
   </div>
   <% if(user.permissions.includes('ASSIGNMENT_CREATE')){ %><a class="primary button" href="/assignments/new">Assign stock</a><% } %>
 </div>
@@ -13,7 +11,7 @@
       <% if(!rows.length){ %><tr><td colspan="8" class="empty">No assignments yet.</td></tr><% } %>
       <% rows.forEach(r=>{ const balance=Number(r.remaining_quantity); %>
         <tr>
-          <td data-label="Item"><strong><%= r.item_name %></strong><small><%= r.asset_code %><% if(r.chemical_form){ %> · <%= r.chemical_form.toLowerCase() %> · batch <%= r.batch_number||'—' %> · expires <%= r.expiry_date||'—' %><% } %></small></td>
+          <td data-label="Item"><strong><%= r.item_name %></strong><small><% if(r.serial_number){ %>Serial: <%= r.serial_number %><% } %><% if(r.chemical_form){ %><%= r.serial_number?' · ':'' %><%= r.chemical_form.toLowerCase() %> · batch <%= r.batch_number||'—' %> · expires <%= r.expiry_date||'—' %><% } %></small></td>
           <td data-label="Employee"><strong><%= r.employee_name||'Deleted employee' %></strong><small><%= r.employee_code||'—' %></small></td>
           <td data-label="Assigned"><%= Number(r.quantity).toLocaleString() %> <%= r.unit %></td>
           <td data-label="Remaining"><strong><%= balance.toLocaleString() %> <%= r.unit %></strong><small><%= balance>0?'Outstanding':'Closed' %></small></td>

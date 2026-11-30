@@ -38,8 +38,8 @@
       <div class="overview-unit-list">
         <% data.availableByUnit.forEach(stock=>{ %>
           <div class="overview-unit">
-            <span><%= stock.unit %></span>
             <strong><%= Number(stock.quantity).toLocaleString() %></strong>
+            <span><%= stock.unit %></span>
           </div>
         <% }) %>
       </div>
@@ -55,8 +55,8 @@
       <div class="overview-unit-list">
         <% data.assignedByUnit.forEach(stock=>{ %>
           <div class="overview-unit">
-            <span><%= stock.unit %></span>
             <strong><%= Number(stock.quantity).toLocaleString() %></strong>
+            <span><%= stock.unit %></span>
           </div>
         <% }) %>
       </div>

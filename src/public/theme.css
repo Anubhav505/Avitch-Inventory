@@ -222,7 +222,7 @@ html[data-theme="night"] .user-delete-confirm {
   color: #2a1715;
 }
 
-html[data-theme="night"] .receiving-record-signatures > div {
+html[data-theme="night"] .batch-record-signatures > div {
   border-color: #697586;
 }
 

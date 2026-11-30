@@ -9,9 +9,6 @@
   const hasAnyPermission = (required) =>
     required.some(hasPermission);
 
-  const isActive = (route, exact = false) =>
-    exact ? path === route : path === route || path.startsWith(route + '/');
-
   const navigation = [
     {
       label: 'Overview',
@@ -26,7 +23,7 @@
       icon: '<path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 12 9 4 9-4M3 17l9 4 9-4"/>'
     },
     {
-      label: 'Batch receiving records',
+      label: 'Batch records',
       href: '/inventory/batches',
       permission: 'INVENTORY_VIEW',
       icon: '<path d="M4 4h16v16H4zM8 2v4m8-4v4M4 9h16"/><path d="m9 14 2 2 4-4"/>'
@@ -83,6 +80,16 @@
     }
   ];
 
+  const isActive = (route, exact = false) => {
+    if (exact) return path === route;
+    if (path !== route && !path.startsWith(route + '/')) return false;
+    return !navigation.some(item =>
+      item.href !== route &&
+      item.href.startsWith(route + '/') &&
+      (path === item.href || path.startsWith(item.href + '/'))
+    );
+  };
+
   const visibleNavigation = navigation.filter(item => {
     if (item.admin && !isAdmin) return false;
     if (item.roles && !item.roles.includes(user.role_name)) return false;
@@ -95,22 +102,15 @@
 
 <aside class="sidebar">
   <div class="sidebar-brand">
-    <a class="brand" href="/" aria-label="Avitech Nutrition inventory home">
+    <a class="brand" href="/" aria-label="Home" title="Home">
       <img class="brand-logo" src="/logo.png" alt="Avitech Nutrition">
-      <span class="brand-compact" aria-hidden="true">A</span>
+      <span class="brand-compact" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="m3 10 9-7 9 7"/>
+          <path d="M5 9v12h14V9M9 21v-7h6v7"/>
+        </svg>
+      </span>
     </a>
-
-    <button
-      class="sidebar-toggle"
-      type="button"
-      aria-label="Collapse sidebar"
-      aria-expanded="true"
-      title="Collapse sidebar"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m14 18-6-6 6-6"/>
-      </svg>
-    </button>
   </div>
 
   <nav aria-label="Main navigation">

@@ -16,7 +16,7 @@ function safeDetails(raw) {
       return;
     }
     for (const [key, entry] of Object.entries(object)) {
-      if (blocked.test(key)) continue;
+      if (blocked.test(key) || key === 'asset_code') continue;
       const label = prefix ? `${prefix} · ${key.replace(/_/g, ' ')}` : key.replace(/_/g, ' ');
       if (entry && typeof entry === 'object') visit(entry, label, depth + 1);
       else entries.push({ label, value: display(entry) });
@@ -45,9 +45,7 @@ function displayTime(value) {
 %>
 <div class="page-head activity-page-head">
   <div>
-    <div class="eyebrow">TRACEABILITY</div>
     <h1>Activity &amp; History</h1>
-    <p class="muted">A company-wide view of inventory transactions and recorded administrative activity.</p>
   </div>
 </div>
 
@@ -133,7 +131,6 @@ function displayTime(value) {
           </td>
           <td class="activity-record">
             <strong><%= row.record_name || '—' %></strong>
-            <% if(row.record_identifier){ %><small><%= row.record_identifier %></small><% } %>
           </td>
           <td class="activity-quantity"><% if(row.quantity!=null){ %><%= row.quantity %> <%= row.unit || '' %><% } %></td>
           <td><%= row.affected_user || '' %></td>

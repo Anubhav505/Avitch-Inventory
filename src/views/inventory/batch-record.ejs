@@ -1,0 +1,73 @@
+<div class="page-head batch-record-toolbar">
+  <div>
+    <h1>Batch Record</h1>
+  </div>
+  <div class="form-actions">
+    <a class="secondary button" href="/inventory">Back</a>
+    <button class="primary" type="button" id="print_batch_record">Print / Save PDF</button>
+  </div>
+</div>
+<section class="card batch-record">
+  <header class="batch-record-header">
+    <div>
+      <div class="batch-record-company print-only">AVITECH NUTRITION PVT. LTD.</div>
+      <div class="eyebrow print-only">BATCH RECORD</div>
+      <h2>Batch : <%= record.batch_number %></h2>
+      <p class="print-only"><%= record.lines.length %> chemical stock lines</p>
+    </div>
+    <div class="batch-record-reference print-only">
+      <span>Vendor bills represented</span>
+      <strong><%= [...new Set(record.lines.map(line=>line.vendor_bill_no).filter(Boolean))].join(', ') || 'Not recorded' %></strong>
+    </div>
+  </header>
+
+  <h3 class="print-only">All items in this batch</h3>
+  <div class="batch-record-table-scroll">
+    <table class="batch-record-lines">
+      <thead>
+        <tr>
+          <th>Chemical</th>
+          <th>Vendor</th>
+          <th>Bill number</th>
+          <th>Received</th>
+          <th>Received by</th>
+          <th>Grade</th>
+          <th>Mfg. date</th>
+          <th>Expiry</th>
+          <th>Package size</th>
+          <th>Containers received</th>
+          <th>Total contents</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% record.lines.forEach(line=>{ %>
+          <tr>
+            <td><strong><%= line.name %></strong></td>
+            <td><%= line.vendor_name || '—' %></td>
+            <td><%= line.vendor_bill_no || 'Not recorded' %></td>
+            <td><%= line.received_date || '—' %></td>
+            <td><%= line.received_by || '—' %></td>
+            <td><%= line.make_grade || '—' %></td>
+            <td><%= line.manufacturer || '—' %></td>
+            <td><%= line.expiry_date || '—' %></td>
+            <td><%= line.package_size_display %></td>
+            <td><%= line.quantity_received_display %></td>
+            <td><%= line.total_received_display %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="batch-record-footer print-only">
+    <p><strong>Prepared by:</strong> <%= preparedBy %><br>For AVITECH NUTRITION PVT. LTD.</p>
+    <p>This record lists the items and quantities in the batch.</p>
+  </footer>
+  <div class="batch-record-signatures print-only">
+    <div><span>Authorized company representative</span><span>Name / signature / date</span></div>
+    <div><span>Vendor representative acknowledgment</span><span>Name / signature / date</span></div>
+  </div>
+</section>
+<script>
+  document.getElementById('print_batch_record').addEventListener('click', () => window.print());
+</script>

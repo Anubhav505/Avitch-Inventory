@@ -223,8 +223,8 @@ router.get('/inventory/batches', requireAuth, requirePermission('INVENTORY_VIEW'
   try {
     const query = String(req.query.q || '').trim();
     res.render('inventory/batches', {
-      title: 'Batch receiving records',
-      batches: await inventory.batchReceivingRecords(query),
+      title: 'Batch records',
+      batches: await inventory.batchRecords(query),
       query
     });
   } catch (error) {
@@ -232,14 +232,14 @@ router.get('/inventory/batches', requireAuth, requirePermission('INVENTORY_VIEW'
   }
 });
 
-router.get('/inventory/batches/receiving-record', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
+router.get('/inventory/batches/record', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
   try {
-    const record = await inventory.batchReceivingRecord(
+    const record = await inventory.batchRecord(
       req.query.batch_number
     );
     if (!record) return res.status(404).render('errors/404', { title: 'Not found' });
-    res.render('inventory/receiving-record', {
-      title: `Batch ${record.batch_number} receiving record`,
+    res.render('inventory/batch-record', {
+      title: `Batch ${record.batch_number} record`,
       record,
       preparedBy: req.session.user.name
     });
@@ -358,7 +358,7 @@ router.get('/inventory/:id/history', requireAuth, requirePermission('INVENTORY_V
     if (req.session.user.role_name !== 'Administrator' || !req.session.user.permissions.includes('AUDIT_VIEW')) {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
-    res.redirect(`/activity-history?q=${encodeURIComponent(item.asset_code || item.name)}`);
+    res.redirect(`/activity-history?q=${encodeURIComponent(item.name)}`);
   } catch (error) {
     next(error);
   }

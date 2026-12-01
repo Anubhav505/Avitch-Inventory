@@ -3,7 +3,10 @@
   <a class="secondary button" href="/inventory">Back</a>
 </div>
 <section class="card form-card inventory-entry-form">
-  <form method="post" action="<%= action %>" class="grid-form">
+  <form method="post" action="<%= action %>" class="grid-form"
+    data-new-inventory="<%= item?'false':'true' %>"
+    data-fixed-glassware="<%= item?.glassware_master_id?'true':'false' %>"
+    data-fixed-equipment="<%= item?.equipment_master_id?'true':'false' %>">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <% if(!item){ %>
       <div class="span-2 inventory-category-tabs" role="group" aria-label="Inventory category">
@@ -219,12 +222,12 @@
   const equipmentMaster = document.getElementById('equipment_master_id');
   const glasswareFields = document.getElementById('glassware_fields');
   const equipmentFields = document.getElementById('equipment_fields');
-  const fixedGlasswareMaster = <%= Boolean(item?.glassware_master_id) %>;
-  const fixedEquipmentMaster = <%= Boolean(item?.equipment_master_id) %>;
-  const isNewInventory = <%= item?'false':'true' %>;
+  const inventoryForm = document.querySelector('.inventory-entry-form form');
+  const fixedGlasswareMaster = inventoryForm.dataset.fixedGlassware === 'true';
+  const fixedEquipmentMaster = inventoryForm.dataset.fixedEquipment === 'true';
+  const isNewInventory = inventoryForm.dataset.newInventory === 'true';
   const categoryTabs = Array.from(document.querySelectorAll('[data-inventory-category]'));
   const chemicalTypeDependentFields = Array.from(document.querySelectorAll('[data-chemical-type-required]'));
-  const inventoryForm = document.querySelector('.inventory-entry-form form');
   const chemicalTypeWarning = document.getElementById('chemical-type-warning');
   const receivedByCombobox = document.querySelector('[data-received-by]');
   const createNewChemical = document.getElementById('create_new_chemical');

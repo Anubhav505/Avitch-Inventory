@@ -1,6 +1,19 @@
-<div class="page-head"><div><h1>Add person</h1></div><a class="secondary button" href="/assignments/new">Back</a></div>
-<section class="card form-card"><form method="post" action="/employees/new" class="grid-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <label>Employee ID *<input name="employee_code" maxlength="50" required></label>
-  <label>Name *<input name="name" maxlength="150" required></label>
-  <div class="span-2 form-actions"><button class="primary">Add person</button><a class="secondary button" href="/assignments/new">Cancel</a></div>
-</form></section>
+<div class="page-head employee-page-head">
+  <div><h1><%= title %></h1></div>
+  <a class="secondary button" href="<%= employee ? '/employees' : '/assignments/new' %>">Back</a>
+</div>
+<section class="card form-card employee-form-card">
+  <form method="post" action="<%= action %>" class="grid-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Employee ID *
+      <input name="employee_code" maxlength="50" value="<%= employee?.employee_code||'' %>" required>
+    </label>
+    <label>Name *
+      <input name="name" maxlength="150" value="<%= employee?.name||'' %>" required>
+    </label>
+    <div class="span-2 form-actions">
+      <button class="primary"><%= employee ? 'Save changes' : 'Add employee' %></button>
+      <a class="secondary button" href="<%= employee ? '/employees' : '/assignments/new' %>">Cancel</a>
+    </div>
+  </form>
+</section>

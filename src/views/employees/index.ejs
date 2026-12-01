@@ -1,0 +1,42 @@
+<div class="page-head employee-page-head">
+  <div><h1>Employees</h1></div>
+  <div class="form-actions">
+    <a class="secondary button" href="/assignments/new">Back to assignment</a>
+    <a class="primary button" href="/employees/new">Add employee</a>
+  </div>
+</div>
+<section class="card employee-list-card">
+  <table class="employee-table">
+    <thead>
+      <tr><th>Employee ID</th><th>Name</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      <% if(!employees.length){ %>
+        <tr><td colspan="4" class="empty">No employees found.</td></tr>
+      <% } %>
+      <% employees.forEach(employee=>{ %>
+        <tr>
+          <td data-label="Employee ID"><%= employee.employee_code %></td>
+          <td data-label="Name"><strong><%= employee.name %></strong></td>
+          <td data-label="Status"><span class="status <%= employee.status.toLowerCase() %>"><%= employee.status === 'ACTIVE' ? 'Active' : 'Inactive' %></span></td>
+          <td class="employee-actions" data-label="Actions">
+            <a class="secondary button" href="/employees/<%= employee.id %>/edit">Edit</a>
+            <form method="post" action="/employees/<%= employee.id %>/status">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="status" value="<%= employee.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' %>">
+              <button class="secondary"><%= employee.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate' %></button>
+            </form>
+            <% if(Number(employee.assignment_count)===0){ %>
+              <form method="post" action="/employees/<%= employee.id %>/delete" onsubmit="return confirm('Delete this employee?')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="secondary danger">Delete</button>
+              </form>
+            <% } else { %>
+              <small>Has assignment history</small>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</section>

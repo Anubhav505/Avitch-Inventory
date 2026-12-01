@@ -379,6 +379,27 @@ async function list(user, search) {
   return result;
 }
 
+async function assignableItems() {
+  const [rows] = await db.query(`
+    SELECT i.id,COALESCE(c.name,gm.name,em.name,i.name) AS name,
+           i.asset_code,i.serial_number,i.quantity,i.unit,i.item_type,i.chemical_form,
+           i.batch_number,i.container_capacity,i.container_unit,i.category,
+           i.glassware_master_id,i.glassware_type,i.capacity,i.capacity_unit,i.material,
+           i.equipment_master_id,i.equipment_type,i.model_number,
+           COALESCE(v.name,i.vendor_name) AS vendor_name
+    FROM inventory_items i
+    LEFT JOIN chemical_master c ON c.id=i.chemical_id
+    LEFT JOIN glassware_master gm ON gm.id=i.glassware_master_id
+    LEFT JOIN equipment_instrument_master em ON em.id=i.equipment_master_id
+    LEFT JOIN vendor_master v ON v.id=i.vendor_id
+    WHERE i.status='AVAILABLE'
+      AND i.quantity>0
+      AND (i.expiry_date IS NULL OR i.expiry_date>=CURDATE())
+    ORDER BY COALESCE(c.name,i.name),i.batch_number,i.serial_number,i.id
+  `);
+  return rows;
+}
+
 async function get(id) {
   const [rows] = await db.query(`
     SELECT i.*,p.name AS product_name,p.item_type AS product_item_type,p.unit AS product_unit,p.minimum_stock,
@@ -1007,6 +1028,7 @@ async function transactionsForItem(user, inventoryId) {
 
 module.exports = {
   list,
+  assignableItems,
   get,
   chemicalBatches,
   batchRecords,

@@ -398,8 +398,23 @@ router.get('/assignments', requireAuth, async (req, res, next) => {
   }
 });
 
+router.get('/employees', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
+  try {
+    res.render('employees/index', {
+      title: 'Employees',
+      employees: await employeeDirectory.listAll()
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/employees/new', requireAuth, requirePermission('ASSIGNMENT_CREATE'), (req, res) => {
-  res.render('employees/form', { title: 'Add employee' });
+  res.render('employees/form', {
+    title: 'Add employee',
+    employee: null,
+    action: '/employees/new'
+  });
 });
 
 router.post('/employees/new', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
@@ -420,12 +435,83 @@ router.post('/employees/new', requireAuth, requirePermission('ASSIGNMENT_CREATE'
   }
 });
 
+router.get('/employees/:id/edit', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
+  try {
+    const employee = await employeeDirectory.get(req.params.id);
+    if (!employee) return res.status(404).render('errors/404', { title: 'Not found' });
+    res.render('employees/form', {
+      title: 'Edit employee',
+      employee,
+      action: `/employees/${employee.id}/edit`
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/employees/:id/edit', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
+  try {
+    await employeeDirectory.update(req.params.id, req.body, req.session.user);
+    setFlash(req, 'Employee updated.');
+    res.redirect('/employees');
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      setFlash(req, 'That employee ID is already in use.', 'error');
+      return res.redirect(`/employees/${req.params.id}/edit`);
+    }
+    if (error.message === 'EMPLOYEE_FIELDS_REQUIRED') {
+      setFlash(req, 'Enter an employee ID and name.', 'error');
+      return res.redirect(`/employees/${req.params.id}/edit`);
+    }
+    if (error.message === 'NOT_FOUND') {
+      setFlash(req, 'Employee not found.', 'error');
+      return res.redirect('/employees');
+    }
+    next(error);
+  }
+});
+
+router.post('/employees/:id/status', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
+  try {
+    await employeeDirectory.setStatus(req.params.id, req.body.status, req.session.user);
+    setFlash(req, req.body.status === 'ACTIVE' ? 'Employee reactivated.' : 'Employee deactivated.');
+    res.redirect('/employees');
+  } catch (error) {
+    if (error.message === 'INVALID_EMPLOYEE_STATUS') {
+      setFlash(req, 'Invalid employee status.', 'error');
+      return res.redirect('/employees');
+    }
+    if (error.message === 'NOT_FOUND') {
+      setFlash(req, 'Employee not found.', 'error');
+      return res.redirect('/employees');
+    }
+    next(error);
+  }
+});
+
+router.post('/employees/:id/delete', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
+  try {
+    await employeeDirectory.remove(req.params.id, req.session.user);
+    setFlash(req, 'Employee deleted.');
+    res.redirect('/employees');
+  } catch (error) {
+    if (error.message === 'EMPLOYEE_HAS_ASSIGNMENTS' || error.code === 'ER_ROW_IS_REFERENCED_2') {
+      setFlash(req, 'Employees with assignment history cannot be deleted. Deactivate them instead.', 'error');
+      return res.redirect('/employees');
+    }
+    if (error.message === 'NOT_FOUND') {
+      setFlash(req, 'Employee not found.', 'error');
+      return res.redirect('/employees');
+    }
+    next(error);
+  }
+});
+
 router.get('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
   try {
-    const items = await inventory.list(req.session.user);
     res.render('assignments/form', {
       title: 'Assign inventory',
-      items: items.filter(item => item.status === 'AVAILABLE' && !item.expired && Number(item.quantity) > 0),
+      items: await inventory.assignableItems(),
       employees: await employeeDirectory.listActive(),
       action: '/assignments/new'
     });

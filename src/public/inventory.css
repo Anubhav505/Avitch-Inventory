@@ -345,7 +345,21 @@
 .movement-form input{padding:6px 7px;font-size:10px}
 .movement-form button{font-size:10px}
 .assignment-form-head .form-actions{flex-wrap:wrap}
-.assignment-form-card{width:100%;max-width:760px}
+.assignment-form-card{width:100%;max-width:none;min-width:0;margin:0;overflow:visible}
+.assignment-form-card form{width:100%;min-width:0}
+.assignment-product-field{display:flex;min-width:0;flex-direction:column;gap:6px}
+.assignment-product-field>label{font-size:11px;font-weight:650;color:#454a53}
+.assignment-product-picker,.assignment-employee-picker{width:100%;min-width:0}
+.assignment-product-picker input,.assignment-employee-picker input{width:100%;min-width:0}
+.assignment-product-picker .master-autocomplete-list,.assignment-employee-picker .master-autocomplete-list{max-height:min(320px,45vh)}
+.assignment-product-picker .master-autocomplete-option small,.assignment-employee-picker .master-autocomplete-option small{display:block;margin-top:2px;color:var(--muted);font-size:10px;font-weight:400}
+.assignment-form-card #inventory_selection_details{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:11px}
+.employee-page-head .form-actions{flex-wrap:wrap}
+.employee-list-card{width:100%;min-width:0;overflow-x:auto}
+.employee-table{width:100%;min-width:640px}
+.employee-actions{display:flex;min-width:230px;align-items:center;gap:6px;flex-wrap:wrap}
+.employee-actions form{margin:0}
+.employee-actions .button,.employee-actions button{padding:6px 9px;font-size:10px}
 .assignments-table-card{width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .assignment-table{width:100%;min-width:1050px;table-layout:auto}
 .assignment-table th,.assignment-table td{overflow-wrap:anywhere}
@@ -377,11 +391,23 @@ html[data-theme="night"] .inventory-entry-form form[data-chemical-type-locked="t
   .assignment-shell{padding:16px 10px 32px}
   .overview-shell{padding:16px 10px 32px}
   .assignments-page-head,.assignment-form-head{align-items:flex-start;flex-direction:column;gap:12px}
+  .employee-page-head{align-items:flex-start;flex-direction:column;gap:12px}
+  .employee-page-head .form-actions{width:100%}
   .assignment-form-head .form-actions{width:100%;gap:8px}
   .assignment-form-head .form-actions .button{flex:1}
-  .assignment-form-card{max-width:none;padding:16px}
+  .assignment-form-card{width:100%;max-width:none;padding:16px}
   .assignment-form-card select,.assignment-form-card input,.assignment-form-card textarea{min-width:0}
+  .assignment-product-picker .master-autocomplete-list{max-height:45vh}
   .assignments-table-card{overflow:visible}
+  .employee-list-card{overflow:visible}
+  .employee-table{display:block;width:100%;min-width:0;border-collapse:separate;border-spacing:0 8px}
+  .employee-table thead{display:none}
+  .employee-table tbody{display:grid;gap:8px}
+  .employee-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .employee-table tbody td{display:block;min-width:0;padding:9px 10px;overflow-wrap:anywhere;vertical-align:top}
+  .employee-table tbody td[data-label]::before{display:block;margin-bottom:4px;color:#9297a0;content:attr(data-label);font-size:8px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .employee-table tbody td[data-label="Actions"],.employee-table tbody td.empty{grid-column:1/-1}
+  .employee-actions{min-width:0}
   .assignment-table{display:block;width:100%;min-width:0;border-collapse:separate;border-spacing:0 10px}
   .assignment-table thead{display:none}
   .assignment-table tbody{display:grid;gap:10px}

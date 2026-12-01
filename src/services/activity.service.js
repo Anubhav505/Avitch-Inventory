@@ -4,6 +4,7 @@ const ACTIVITY_SQL = `
   SELECT
     'inventory' AS source,
     t.id,
+    t.inventory_id AS inventory_id,
     t.created_at,
     'Inventory' AS category,
     t.action,
@@ -40,6 +41,7 @@ const ACTIVITY_SQL = `
   SELECT
     'audit' AS source,
     a.id,
+    audit_inventory.id AS inventory_id,
     a.created_at,
     CASE
       WHEN LEFT(UPPER(a.action),10)='INVENTORY_' THEN 'Inventory'
@@ -95,11 +97,21 @@ function normalizeFilters(query) {
     category: ALLOWED_CATEGORIES.has(query.category) ? query.category : '',
     action: String(query.action || '').trim().slice(0, 100),
     actor: String(query.actor || '').trim().slice(0, 150),
+    inventory_id: '',
     from: String(query.from || '').trim(),
     to: String(query.to || '').trim(),
     page: 1
   };
   const errors = [];
+  const rawInventoryId = String(query.inventory_id || '').trim();
+  if (rawInventoryId) {
+    if (/^[1-9]\d*$/.test(rawInventoryId) && Number.isSafeInteger(Number(rawInventoryId))) {
+      filters.inventory_id = Number(rawInventoryId);
+    } else {
+      filters.inventory_id = 0;
+      errors.push('The inventory record filter is invalid.');
+    }
+  }
 
   if (filters.from && !validDate(filters.from)) {
     errors.push('Enter a valid start date.');
@@ -134,6 +146,10 @@ function whereFor(filters, includeSearch = true) {
   if (filters.actor) {
     conditions.push('activity.actor_name=?');
     params.push(filters.actor);
+  }
+  if (filters.inventory_id !== '') {
+    conditions.push('activity.inventory_id=?');
+    params.push(filters.inventory_id);
   }
   if (filters.from) {
     conditions.push('activity.created_at>=?');

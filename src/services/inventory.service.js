@@ -3,6 +3,17 @@ const { audit } = require('./audit.service');
 const { randomUUID } = require('crypto');
 const MAX_QUANTITY = 999999999.999;
 const DEFAULT_MINIMUM_STOCK = 15;
+const COUNTABLE_STOCK_UNITS = new Set([
+  'piece', 'pieces', 'pc', 'pcs', 'unit', 'units', 'item', 'items', 'ea',
+  'each', 'container', 'containers', 'pallet', 'pallets', 'roll', 'rolls',
+  'sheet', 'sheets', 'tablet', 'tablets', 'capsule', 'capsules', 'syringe',
+  'syringes', 'bottle', 'bottles',
+  'box', 'boxes', 'pair', 'pairs', 'pack', 'packs', 'package', 'packages',
+  'case', 'cases', 'carton', 'cartons', 'tray', 'trays', 'bag', 'bags',
+  'drum', 'drums', 'jar', 'jars', 'can', 'cans', 'tin', 'tins', 'pouch',
+  'pouches', 'sachet', 'sachets', 'packet', 'packets', 'vial', 'vials',
+  'ampoule', 'ampoules', 'tube', 'tubes', 'kit', 'kits', 'set', 'sets'
+]);
 
 const UNIT_ALIASES = {
   L: 'L', l: 'L', LITER: 'L', Liter: 'L',
@@ -18,6 +29,11 @@ const MASS_CHEMICAL_TYPES = new Set(['POWDER', 'PALLETS', 'GRANULES']);
 
 function normalizeUnit(unit) {
   return UNIT_ALIASES[String(unit || '').trim()] || null;
+}
+
+function requiresWholeQuantity(itemType, unit) {
+  return itemType === 'ASSET' ||
+    COUNTABLE_STOCK_UNITS.has(String(unit || '').trim().toLowerCase());
 }
 
 function allowedUnitsFor(form) {
@@ -300,12 +316,20 @@ async function list(user, search) {
     }
     const group = chemicalGroups.get(row.chemical_id);
     group.batch_count += 1;
-    const packageCount = Number(row.package_count || 0);
+    const containerCapacity = Number(row.container_capacity);
+    const containerUnit = normalizeUnit(row.container_unit) || normalizeUnit(row.unit);
+    // Both database values have a three-decimal scale; integer thousandths avoid float drift.
+    const packageCount = Number.isFinite(containerCapacity) && containerCapacity > 0
+      ? Math.floor(
+        Math.round(Number(row.quantity) * 1000) /
+        Math.round(containerCapacity * 1000)
+      )
+      : Number(row.package_count || 0);
     if (packageCount > 0 && row.packaging_type) {
       const packageKey = JSON.stringify([
         row.packaging_type,
         row.container_capacity,
-        row.container_unit
+        containerUnit
       ]);
       if (!group.package_breakdown_by_key.has(packageKey)) {
         group.package_breakdown_by_key.set(packageKey, {
@@ -313,19 +337,19 @@ async function list(user, search) {
           packaging_singular_label: String(row.packaging_type).toLowerCase(),
           packaging_label: pluralPackagingType(row.packaging_type),
           container_capacity: row.container_capacity,
-          container_unit: row.container_unit
+          container_unit: containerUnit
         });
       }
       group.package_breakdown_by_key.get(packageKey).package_count += packageCount;
     }
     const batchAvailable = Number(row.quantity);
-    try {
-      const batchUnit = row.chemical_form === 'LIQUID'
-        ? normalizeUnit(row.container_unit)
-        : normalizeUnit(row.container_unit);
-      const base = toBaseUnit(batchAvailable, batchUnit);
-      group.aggregate_base += base;
-    } catch (_) {}
+    const batchUnit = containerUnit;
+    if (!Number.isFinite(batchAvailable) || batchAvailable < 0) {
+      group.stock_unit_warning = true;
+    } else if (batchAvailable > 0) {
+      if (!batchUnit) group.stock_unit_warning = true;
+      else group.aggregate_base += toBaseUnit(batchAvailable, batchUnit);
+    }
   }
   for (const group of chemicalGroups.values()) {
     const form = group.chemical_form;
@@ -382,7 +406,12 @@ async function list(user, search) {
 async function assignableItems() {
   const [rows] = await db.query(`
     SELECT i.id,COALESCE(c.name,gm.name,em.name,i.name) AS name,
-           i.asset_code,i.serial_number,i.quantity,i.unit,i.item_type,i.chemical_form,
+           i.asset_code,i.serial_number,i.quantity,
+           CASE WHEN i.chemical_form IS NOT NULL
+             THEN COALESCE(FLOOR(i.quantity/NULLIF(i.container_capacity,0)),0)
+             ELSE i.quantity
+           END AS assignable_quantity,
+           i.unit,i.item_type,i.chemical_form,
            i.batch_number,i.container_capacity,i.container_unit,i.category,
            i.glassware_master_id,i.glassware_type,i.capacity,i.capacity_unit,i.material,
            i.equipment_master_id,i.equipment_type,i.model_number,
@@ -397,7 +426,10 @@ async function assignableItems() {
       AND (i.expiry_date IS NULL OR i.expiry_date>=CURDATE())
     ORDER BY COALESCE(c.name,i.name),i.batch_number,i.serial_number,i.id
   `);
-  return rows;
+  return rows.map(item => ({
+    ...item,
+    whole_quantity: requiresWholeQuantity(item.item_type, item.unit)
+  }));
 }
 
 async function get(id) {
@@ -577,6 +609,11 @@ async function create(data, user) {
   const conn = await db.getConnection();
   let inventoryId;
   let assetCode;
+  let packageCount = null;
+  let receiptId = null;
+  let auditQuantity;
+  let auditUnit;
+  let addedToExistingLine = false;
   try {
     await conn.beginTransaction();
     const form = String(data.chemical_form || '').toUpperCase();
@@ -630,26 +667,55 @@ async function create(data, user) {
     const vendorMaster = await selectedMaster(conn, 'vendor_master', data.vendor_id, false, 'INVALID_VENDOR_MASTER');
     const chemical = chemicalDetails(data, chemicalMaster?.name);
     if (chemical && inventoryMaster) throw new Error('INVALID_ITEM_MASTER');
+    const manufacturer = String(data.manufacturer || '').trim() || null;
+    const location = String(data.location || '').trim() || null;
     const packageCountRaw = String(data.package_count ?? data.quantity ?? '').trim();
     const quantityPerPackage = chemical ? chemical.capacity : null;
-    let packageCount = null;
     let quantity;
+    let existingChemicalLine = null;
+    let chemicalBatchNumber = chemical?.batchNumber || null;
     if (chemical) {
       packageCount = normalizeStockQuantity(packageCountRaw, true);
       if (!Number.isInteger(packageCount)) throw new Error('INVALID_QUANTITY');
-      quantity = packageCount * quantityPerPackage;
+      quantity = Number((packageCount * quantityPerPackage).toFixed(3));
       if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) throw new Error('INVALID_QUANTITY');
-      const [duplicate] = await conn.query(
-        'SELECT id FROM inventory_items WHERE chemical_id=? AND batch_number=? LIMIT 1',
+      const [batchLines] = await conn.query(`
+        SELECT id,asset_code,quantity,package_count,status,chemical_form,batch_number,
+               container_capacity,container_unit,packaging_type,location,manufacturer,
+               DATE_FORMAT(expiry_date,'%Y-%m-%d') AS expiry_date
+        FROM inventory_items
+        WHERE chemical_id=? AND batch_number=?
+        ORDER BY id ASC
+        FOR UPDATE
+      `,
         [chemicalMaster.id, chemical.batchNumber]
       );
-      if (duplicate.length) throw new Error('DUPLICATE_BATCH');
+      if (batchLines.length) chemicalBatchNumber = batchLines[0].batch_number;
+      if (batchLines.some(line =>
+        line.chemical_form !== chemical.form ||
+        line.expiry_date !== chemical.expiryDate ||
+        (
+          String(line.manufacturer || '').trim() &&
+          String(manufacturer || '').trim() &&
+          String(line.manufacturer).trim() !== String(manufacturer).trim()
+        )
+      )) {
+        throw new Error('BATCH_DETAILS_MISMATCH');
+      }
+      const normalizedLocation = String(location || '').trim().toLowerCase();
+      const matchingLines = batchLines.filter(line =>
+        Number(line.container_capacity) === chemical.capacity &&
+        normalizeUnit(line.container_unit) === chemical.unit &&
+        String(line.packaging_type || '') === chemical.packageUnit &&
+        String(line.location || '').trim().toLowerCase() === normalizedLocation &&
+        ['AVAILABLE', 'ASSIGNED'].includes(line.status)
+      );
+      if (matchingLines.length > 1) throw new Error('AMBIGUOUS_BATCH_LINE');
+      existingChemicalLine = matchingLines[0] || null;
     } else {
       quantity = normalizeStockQuantity(data.quantity, chemical);
     }
     const itemType = chemical || (!inventoryMaster && data.item_type === 'CONSUMABLE') ? 'CONSUMABLE' : 'ASSET';
-    const assetPrefix = chemical ? 'CHEM' : glasswareMaster ? 'GLS' : equipmentMaster ? 'EQP' : 'STK';
-    assetCode = `${assetPrefix}-${randomUUID().toUpperCase()}`;
     const name = chemical
       ? chemicalMaster.name
       : inventoryMaster?.name || String(data.name || '').trim();
@@ -664,63 +730,93 @@ async function create(data, user) {
     const vendorBillNo = String(data.vendor_bill_no || '').trim();
     const makeGrade = String(data.make_grade || '').trim();
     const receivedBy = await validateReceivedBy(conn, data.received_by, user);
-    const stockUnit = chemical ? chemical.unit : data.unit || 'Piece';
-    const productId = await productIdFor(conn, name, itemType, stockUnit, minimumStock);
-    const [result] = await conn.query(`
-      INSERT INTO inventory_items(
-        product_id,chemical_id,vendor_id,glassware_master_id,equipment_master_id,asset_code,name,item_type,category,description,serial_number,
-        quantity,unit,status,location,batch_number,chemical_batch_key,manufacturer,
-        vendor_name,vendor_bill_no,make_grade,received_by,received_date,expiry_date,
-        glassware_type,capacity,capacity_unit,material,glass_class,graduation,
-        equipment_type,model_number,technical_specifications,calibration_required,calibration_frequency,warranty_applicable,
-        chemical_form,container_capacity,container_unit,package_count,packaging_type
-      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `, [
-      productId,
-      chemicalMaster?.id || null,
-      vendorMaster?.id || null,
-      glasswareMaster?.id || null,
-      equipmentMaster?.id || null,
-      assetCode,
-      name,
-      itemType,
-      data.category || null,
-      data.description || null,
-      data.serial_number || null,
-      quantity,
-      stockUnit,
-      'AVAILABLE',
-      data.location || null,
-      chemical ? chemical.batchNumber : data.batch_number || null,
-      chemical ? chemical.batchNumber : null,
-      data.manufacturer || null,
-      vendorName || null,
-      vendorBillNo || null,
-      makeGrade || null,
-      receivedBy || null,
-      receivedDate || null,
-      chemical ? chemical.expiryDate : data.expiry_date || null,
-      masterDetails.glassware_type,
-      masterDetails.capacity,
-      masterDetails.capacity_unit,
-      masterDetails.material,
-      masterDetails.glass_class,
-      masterDetails.graduation,
-      masterDetails.equipment_type,
-      masterDetails.model_number,
-      masterDetails.technical_specifications,
-      masterDetails.calibration_required,
-      masterDetails.calibration_frequency,
-      masterDetails.warranty_applicable,
-      chemical?.form || null,
-      chemical?.capacity || null,
-      chemical?.unit || null,
-      packageCount,
-      chemical?.packageUnit || null
-    ]);
-    inventoryId = result.insertId;
-    if (chemical) {
+    const stockUnit = chemical ? chemical.unit : String(data.unit || 'Piece').trim() || 'Piece';
+    auditQuantity = quantity;
+    auditUnit = stockUnit;
+    if (!chemical && requiresWholeQuantity(itemType, stockUnit) && !Number.isInteger(quantity)) {
+      throw new Error('INVALID_QUANTITY');
+    }
+
+    let balanceAfter;
+    if (existingChemicalLine) {
+      const nextQuantity = Number((Number(existingChemicalLine.quantity) + quantity).toFixed(3));
+      const nextPackageCount = Number(existingChemicalLine.package_count || 0) + packageCount;
+      if (
+        !Number.isFinite(nextQuantity) || nextQuantity > MAX_QUANTITY ||
+        !Number.isFinite(nextPackageCount) || nextPackageCount > MAX_QUANTITY
+      ) {
+        throw new Error('INVALID_QUANTITY');
+      }
       await conn.query(`
+        UPDATE inventory_items
+        SET quantity=?,package_count=?,status='AVAILABLE'
+        WHERE id=?
+      `, [nextQuantity, nextPackageCount, existingChemicalLine.id]);
+      inventoryId = existingChemicalLine.id;
+      assetCode = existingChemicalLine.asset_code;
+      addedToExistingLine = true;
+      balanceAfter = nextQuantity;
+    } else {
+      const assetPrefix = chemical ? 'CHEM' : glasswareMaster ? 'GLS' : equipmentMaster ? 'EQP' : 'STK';
+      assetCode = `${assetPrefix}-${randomUUID().toUpperCase()}`;
+      const productId = await productIdFor(conn, name, itemType, stockUnit, minimumStock);
+      const [result] = await conn.query(`
+        INSERT INTO inventory_items(
+          product_id,chemical_id,vendor_id,glassware_master_id,equipment_master_id,asset_code,name,item_type,category,description,serial_number,
+          quantity,unit,status,location,batch_number,chemical_batch_key,manufacturer,
+          vendor_name,vendor_bill_no,make_grade,received_by,received_date,expiry_date,
+          glassware_type,capacity,capacity_unit,material,glass_class,graduation,
+          equipment_type,model_number,technical_specifications,calibration_required,calibration_frequency,warranty_applicable,
+          chemical_form,container_capacity,container_unit,package_count,packaging_type
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `, [
+        productId,
+        chemicalMaster?.id || null,
+        vendorMaster?.id || null,
+        glasswareMaster?.id || null,
+        equipmentMaster?.id || null,
+        assetCode,
+        name,
+        itemType,
+        data.category || null,
+        data.description || null,
+        data.serial_number || null,
+        quantity,
+        stockUnit,
+        'AVAILABLE',
+        location,
+        chemical ? chemicalBatchNumber : data.batch_number || null,
+        chemical ? chemicalBatchNumber : null,
+        manufacturer,
+        vendorName || null,
+        vendorBillNo || null,
+        makeGrade || null,
+        receivedBy || null,
+        receivedDate || null,
+        chemical ? chemical.expiryDate : data.expiry_date || null,
+        masterDetails.glassware_type,
+        masterDetails.capacity,
+        masterDetails.capacity_unit,
+        masterDetails.material,
+        masterDetails.glass_class,
+        masterDetails.graduation,
+        masterDetails.equipment_type,
+        masterDetails.model_number,
+        masterDetails.technical_specifications,
+        masterDetails.calibration_required,
+        masterDetails.calibration_frequency,
+        masterDetails.warranty_applicable,
+        chemical?.form || null,
+        chemical?.capacity || null,
+        chemical?.unit || null,
+        packageCount,
+        chemical?.packageUnit || null
+      ]);
+      inventoryId = result.insertId;
+      balanceAfter = quantity;
+    }
+    if (chemical) {
+      const [receipt] = await conn.query(`
         INSERT INTO inventory_stock_receipts(
           inventory_id,package_count,package_capacity,measurement_unit,received_quantity,
           packaging_type,receipt_date,vendor_id,vendor_bill_no,received_by,created_by
@@ -730,11 +826,14 @@ async function create(data, user) {
         chemical.packageUnit, receivedDate || null, vendorMaster?.id || null,
         vendorBillNo || null, receivedBy || null, user.id
       ]);
+      receiptId = receipt.insertId;
     }
     await conn.query(
       'INSERT INTO inventory_transactions(inventory_id,actor_id,action,quantity,unit,details) VALUES(?,?,?,?,?,?)',
       [inventoryId, user.id, 'ADD', quantity, stockUnit, JSON.stringify({
       asset_code: assetCode,
+      receipt_id: receiptId,
+      package_count: packageCount,
       glassware_master_id: glasswareMaster?.id || null,
       equipment_master_id: equipmentMaster?.id || null,
       glassware_details: glasswareMaster ? {
@@ -754,11 +853,11 @@ async function create(data, user) {
         warranty_applicable: masterDetails.warranty_applicable
       } : null,
       chemical_form: chemical?.form || null,
-      batch_number: chemical?.batchNumber || data.batch_number || null,
+      batch_number: chemicalBatchNumber || data.batch_number || null,
       expiry_date: chemical?.expiryDate || data.expiry_date || null,
       container_capacity: chemical?.capacity || null,
       container_unit: chemical?.unit || null,
-      balance_after: quantity
+      balance_after: balanceAfter
       })]
     );
     await conn.commit();
@@ -768,9 +867,21 @@ async function create(data, user) {
   } finally {
     conn.release();
   }
-  await audit(user.id, 'INVENTORY_CREATED', 'inventory_items', inventoryId, {
-    asset_code: assetCode,
-  }, user.ip);
+  await audit(
+    user.id,
+    addedToExistingLine ? 'INVENTORY_RESTOCKED' : 'INVENTORY_CREATED',
+    'inventory_items',
+    inventoryId,
+    {
+      asset_code: assetCode,
+      receipt_id: receiptId,
+      package_count: packageCount,
+      quantity: addedToExistingLine ? auditQuantity : undefined,
+      unit: addedToExistingLine ? auditUnit : undefined
+    },
+    user.ip
+  );
+  return { inventoryId, addedToExistingLine };
 }
 
 async function assign(id, employeeId, rawQuantity, remarks, actor) {
@@ -792,12 +903,27 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
     if (!items.length) throw new Error('NOT_FOUND');
     item = items[0];
 
-    quantity = normalizeStockQuantity(rawQuantity, Boolean(item.chemical_form));
+    const enteredQuantity = normalizeStockQuantity(rawQuantity, Boolean(item.chemical_form));
     if (item.chemical_form) {
+      if (!Number.isInteger(enteredQuantity)) throw new Error('INVALID_QUANTITY');
       const stockUnit = normalizeUnit(item.container_unit);
       if (!stockUnit || !allowedUnitsFor(item.chemical_form).includes(stockUnit)) {
         throw new Error('INVALID_UNIT');
       }
+      const containerCapacity = Number(item.container_capacity);
+      if (!Number.isFinite(containerCapacity) || containerCapacity <= 0) {
+        throw new Error('INVALID_QUANTITY');
+      }
+      const convertedQuantity = enteredQuantity * containerCapacity;
+      if (!Number.isFinite(convertedQuantity) || convertedQuantity > MAX_QUANTITY) {
+        throw new Error('INVALID_QUANTITY');
+      }
+      quantity = Number(convertedQuantity.toFixed(3));
+    } else {
+      if (requiresWholeQuantity(item.item_type, item.unit) && !Number.isInteger(enteredQuantity)) {
+        throw new Error('INVALID_QUANTITY');
+      }
+      quantity = enteredQuantity;
     }
     if (item.status !== 'AVAILABLE' || item.expired || Number(item.quantity) < quantity) {
       throw new Error('INSUFFICIENT');
@@ -904,6 +1030,13 @@ async function assignmentMovement(assignmentId, rawQuantity, note, actor, action
       throw new Error('NOT_RETURNABLE');
     }
     quantity = normalizeStockQuantity(rawQuantity, Boolean(assignment.chemical_form));
+    if (
+      !assignment.chemical_form &&
+      requiresWholeQuantity(assignment.item_type, assignment.unit) &&
+      !Number.isInteger(quantity)
+    ) {
+      throw new Error('INVALID_QUANTITY');
+    }
     if (quantity > balance) throw new Error(action === 'CONSUME' ? 'INVALID_CONSUMPTION' : 'INVALID_RETURN');
     if (action === 'RETURN' && Number(assignment.stock_balance) + quantity > MAX_QUANTITY) {
       throw new Error('STOCK_LIMIT');
@@ -991,7 +1124,11 @@ async function assignments(user, employeeId) {
     ${employeeFilter}
     ORDER BY a.assigned_at DESC,a.id DESC
   `, params);
-  return rows;
+  return rows.map(assignment => ({
+    ...assignment,
+    whole_quantity: !assignment.chemical_form &&
+      requiresWholeQuantity(assignment.item_type, assignment.unit)
+  }));
 }
 
 async function transactions(user) {

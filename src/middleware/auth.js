@@ -1,6 +1,23 @@
+const { currentUser } = require('../services/auth.service');
+
 function requireAuth(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
-  next();
+
+  currentUser(req.session.user.id)
+    .then(user => {
+      if (!user) {
+        return req.session.destroy(error => {
+          if (error) return next(error);
+          res.clearCookie('connect.sid');
+          res.redirect('/login');
+        });
+      }
+
+      req.session.user = user;
+      res.locals.user = user;
+      next();
+    })
+    .catch(next);
 }
 
 function requirePermission(code) {

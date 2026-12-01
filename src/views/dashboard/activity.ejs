@@ -53,7 +53,14 @@ function displayTime(value) {
   <div class="flash error activity-errors"><%= errors.join(' ') %></div>
 <% } %>
 
+<% if(filters.inventory_id!==''){ %>
+  <p class="muted">Showing activity for inventory record #<%= filters.inventory_id %>.</p>
+<% } %>
+
 <form class="card activity-filter-card" method="get" action="/activity-history">
+  <% if(filters.inventory_id!==''){ %>
+    <input type="hidden" name="inventory_id" value="<%= filters.inventory_id %>">
+  <% } %>
   <div class="activity-search-row">
     <label class="activity-search-field">Search activities
       <input type="search" name="q" value="<%= filters.q %>" placeholder="Item, batch, vendor, PO, activity, or person">

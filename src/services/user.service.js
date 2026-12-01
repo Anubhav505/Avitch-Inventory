@@ -1,6 +1,17 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
+const validator = require('validator');
 const { audit } = require('./audit.service');
+
+function normalizeUserFields(data) {
+  const employeeCode = String(data.employee_code || '').trim();
+  const name = String(data.name || '').trim();
+  const email = String(data.email || '').trim().toLowerCase();
+  if (!employeeCode || !name || !validator.isEmail(email)) {
+    throw new Error('INVALID_USER_FIELDS');
+  }
+  return { employeeCode, name, email };
+}
 
 async function list(actor) {
   let sql = `
@@ -27,6 +38,7 @@ async function inventoryTeamMembers(includeAdministrators = false) {
 }
 
 async function create(data, actor) {
+  const fields = normalizeUserFields(data);
   const [[role]] = await db.query(
     "SELECT id,name FROM roles WHERE status='ACTIVE' AND name='Inventory User' LIMIT 1"
   );
@@ -37,9 +49,9 @@ async function create(data, actor) {
     `INSERT INTO users(employee_code,name,email,password_hash,role_id,status)
      VALUES(?,?,?,?,?,'ACTIVE')`,
     [
-      String(data.employee_code || '').trim(),
-      String(data.name || '').trim(),
-      String(data.email || '').trim().toLowerCase(),
+      fields.employeeCode,
+      fields.name,
+      fields.email,
       hash,
       role.id
     ]
@@ -52,26 +64,48 @@ async function create(data, actor) {
 }
 
 async function update(id, data, actor) {
-  const [[target]] = await db.query(`
-    SELECT u.*,r.name role_name
-    FROM users u JOIN roles r ON r.id=u.role_id
-    WHERE u.id=?
-  `, [id]);
-  if (!target) throw new Error('NOT_FOUND');
+  const fields = normalizeUserFields(data);
+  const status = data.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
   const conn = await db.getConnection();
+  let target;
   try {
     await conn.beginTransaction();
+
+    const [targets] = await conn.query(`
+      SELECT u.*,r.name role_name
+      FROM users u JOIN roles r ON r.id=u.role_id
+      WHERE u.id=?
+      FOR UPDATE
+    `, [id]);
+    if (!targets.length) throw new Error('NOT_FOUND');
+    target = targets[0];
+
+    if (
+      target.role_name === 'Administrator' &&
+      target.status === 'ACTIVE' &&
+      status === 'INACTIVE'
+    ) {
+      const [admins] = await conn.query(`
+        SELECT u.id
+        FROM users u
+        JOIN roles r ON r.id=u.role_id
+        WHERE r.name='Administrator' AND u.status='ACTIVE'
+        FOR UPDATE
+      `);
+      if (admins.length <= 1) throw new Error('LAST_ACTIVE_ADMIN');
+    }
+
     await conn.query(`
       UPDATE users
       SET employee_code=?,name=?,email=?,role_id=?,status=?
       WHERE id=?
     `, [
-      String(data.employee_code || '').trim(),
-      String(data.name || '').trim(),
-      String(data.email || '').trim().toLowerCase(),
+      fields.employeeCode,
+      fields.name,
+      fields.email,
       target.role_id,
-      data.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      status,
       id
     ]);
 

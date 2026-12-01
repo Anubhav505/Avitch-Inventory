@@ -200,7 +200,7 @@ CREATE TABLE inventory_items (
   INDEX idx_inventory_status(status),
   INDEX idx_inventory_type(item_type),
   INDEX idx_inventory_expiry(expiry_date),
-  UNIQUE KEY uq_inventory_chemical_batch_key(chemical_id,chemical_batch_key),
+  INDEX idx_inventory_chemical_batch(chemical_id,batch_number),
   CONSTRAINT chk_inventory_glassware_capacity CHECK(capacity IS NULL OR capacity>0),
   CONSTRAINT chk_inventory_equipment_flags CHECK(
     (calibration_required IS NULL OR calibration_required IN (0,1))

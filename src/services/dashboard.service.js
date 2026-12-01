@@ -21,15 +21,33 @@ async function dashboard() {
     FROM inventory_items
   `);
 
-  const [availableByUnit] = await db.query(`
-    SELECT unit,COALESCE(SUM(quantity),0) AS quantity,COUNT(*) AS batch_lines
+  const [availableCategoryTotals] = await db.query(`
+    SELECT CASE
+             WHEN chemical_id IS NOT NULL THEN 'chemicals'
+             WHEN glassware_master_id IS NOT NULL THEN 'glassware'
+             WHEN equipment_master_id IS NOT NULL THEN 'equipment'
+           END AS category,
+           SUM(CASE
+             WHEN chemical_id IS NOT NULL THEN
+               COALESCE(FLOOR(quantity/NULLIF(container_capacity,0)),package_count,0)
+             ELSE quantity
+           END) AS quantity
     FROM inventory_items
     WHERE status='AVAILABLE'
       AND quantity>0
       AND (expiry_date IS NULL OR expiry_date>=CURDATE())
-    GROUP BY unit
-    ORDER BY unit
+      AND (chemical_id IS NOT NULL OR glassware_master_id IS NOT NULL
+           OR equipment_master_id IS NOT NULL)
+    GROUP BY CASE
+               WHEN chemical_id IS NOT NULL THEN 'chemicals'
+               WHEN glassware_master_id IS NOT NULL THEN 'glassware'
+               WHEN equipment_master_id IS NOT NULL THEN 'equipment'
+             END
   `);
+  const availableByCategory = { chemicals: 0, glassware: 0, equipment: 0 };
+  for (const total of availableCategoryTotals) {
+    availableByCategory[total.category] = Number(total.quantity);
+  }
 
   const [[assignmentSummary]] = await db.query(`
     SELECT COUNT(DISTINCT a.employee_id) AS employees,
@@ -119,7 +137,7 @@ async function dashboard() {
 
   return {
     summary,
-    availableByUnit,
+    availableByCategory,
     assignmentSummary,
     assignedByUnit,
     employeeBalances,

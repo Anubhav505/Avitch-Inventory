@@ -34,16 +34,20 @@
       <h2>Available stock</h2>
       <% if(user.permissions.includes('INVENTORY_VIEW')){ %><a href="/inventory">Inventory</a><% } %>
     </div>
-    <% if(data.availableByUnit.length){ %>
-      <div class="overview-unit-list">
-        <% data.availableByUnit.forEach(stock=>{ %>
-          <div class="overview-unit">
-            <strong><%= Number(stock.quantity).toLocaleString() %></strong>
-            <span><%= stock.unit %></span>
-          </div>
-        <% }) %>
+    <div class="overview-category-list">
+      <div class="overview-category">
+        <span>Chemicals</span>
+        <strong><%= Number(data.availableByCategory.chemicals).toLocaleString() %></strong>
       </div>
-    <% }else{ %><p class="overview-empty">No available stock</p><% } %>
+      <div class="overview-category">
+        <span>Glassware</span>
+        <strong><%= Number(data.availableByCategory.glassware).toLocaleString() %></strong>
+      </div>
+      <div class="overview-category">
+        <span>Equipment &amp; instruments</span>
+        <strong><%= Number(data.availableByCategory.equipment).toLocaleString() %></strong>
+      </div>
+    </div>
   </section>
 
   <section class="card overview-card" id="assigned-stock">

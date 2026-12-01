@@ -46,6 +46,8 @@ masks and stationery. Assignment deducts central stock. Recording consumption
 reduces only the employee's current balance; it never deducts central stock a
 second time. Units include Piece, Bottle, Box, Pair, Pack, Kg, Gram, Liter, ml,
 Kit and Set.
+Countable units such as pieces, bottles, boxes, pairs, kits and sets must use
+whole quantities; measured units can use fractional quantities.
 
 Products can have multiple batch/stock records and a configurable minimum stock
 threshold. Stock totals are displayed separately by unit.
@@ -81,7 +83,7 @@ The issue tracking keeps the operational information from the issue register:
 - Record chemicals as **Liquid** or **Powder** and track each batch and container size as its own stock line.
 - Liquid containers use ml or L; powder containers use g or kg. Stock and issue quantities are whole bottles/containers, with the equivalent volume or weight shown alongside.
 - Batch number, expiry date, manufacturer and storage location are recorded. When adding another stock line, select a saved batch to reuse its name, batch number, manufacturer and expiry date without retyping them.
-- Add the received quantity in one entry or add more to the same batch/container line later. A different container size uses another line with the same saved batch.
+- Add the received quantity in one entry or add more to the same batch/container line at the same location later. A different container size or location uses another line with the same batch.
 - After any stock from a chemical line is issued, its batch, expiry and package-size details are locked to preserve traceability.
 - Issuing containers automatically deducts them from the balance. Each issue records who issued it, who received it, when, its batch/expiry/package details and the balance afterwards.
 - Chemicals are consumables: consumption can be recorded against each employee issue, but chemical returns are not permitted.
@@ -189,9 +191,20 @@ mysql -u root -p < database/migrate-flexible-chemical-batches.sql
 It adds Liquid/Powder classification and batch receipt fields, converts
 legacy chemical stock, assignments, and transaction balances from container
 counts to measurement quantities, and retains existing receipt history.
-Duplicate legacy chemical/batch rows are preserved; their batch keys remain
-unset while the database prevents future duplicate keys. Do not rerun this
+Duplicate legacy chemical/batch rows are preserved. Do not rerun this
 migration; its quantity conversion is intended to run once.
+
+For existing installations, after applying the flexible chemical batch
+migration, run this migration to allow multiple package sizes and storage
+locations for the same chemical batch:
+
+```bash
+mysql -u root -p < database/migrate-repeat-chemical-batches.sql
+```
+
+Receiving stock again for the same batch, package size, and location adds a
+new receipt to the existing stock line. A different package size or location
+creates a separate line under that batch.
 
 To add the Pallets and Granules chemical types on an existing installation, run:
 

@@ -316,6 +316,10 @@
 .overview-card-head h2{margin:0;font-size:13px}
 .overview-card-head>a{flex:0 0 auto;color:var(--muted);font-size:10px;text-decoration:none}
 .overview-card-head>a:hover{color:var(--text);text-decoration:underline}
+.overview-category-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 14px}
+.overview-category{display:flex;min-width:0;flex-direction:column;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.overview-category span{font-size:10px;color:var(--muted)}
+.overview-category strong{font-size:20px;line-height:1;letter-spacing:-.03em}
 .overview-unit-list{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
 .overview-unit{display:inline-flex;align-items:baseline;gap:5px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
 .overview-unit span{font-size:11px;color:var(--muted)}

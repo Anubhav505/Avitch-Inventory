@@ -22,14 +22,14 @@
             <% if(balance>0&&r.item_type==='CONSUMABLE'&&user.permissions.includes('ASSIGNMENT_CONSUME')){ %>
               <form method="post" action="/assignments/<%= r.id %>/consume" class="movement-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <label>Consume<input type="number" step="0.001" min="0.001" max="<%= balance %>" name="quantity" required></label>
+                <label>Consume<input type="number" step="<%= r.whole_quantity?'1':'0.001' %>" min="<%= r.whole_quantity?'1':'0.001' %>" max="<%= balance %>" name="quantity" required></label>
                 <label>Note<input name="note" maxlength="500" placeholder="Optional note"></label>
                 <button class="secondary">Record consumption</button>
               </form>
             <% } else if(balance>0&&(r.item_type==='ASSET'||r.chemical_form)&&user.permissions.includes('ASSIGNMENT_RETURN')){ %>
               <form method="post" action="/assignments/<%= r.id %>/return" class="movement-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <label>Return quantity<input type="number" step="0.001" min="0.001" max="<%= balance %>" name="quantity" required></label>
+                <label>Return quantity<input type="number" step="<%= r.whole_quantity?'1':'0.001' %>" min="<%= r.whole_quantity?'1':'0.001' %>" max="<%= balance %>" name="quantity" required></label>
                 <label>Note<input name="note" maxlength="500" placeholder="Optional note"></label>
                 <button class="secondary">Record return</button>
               </form>

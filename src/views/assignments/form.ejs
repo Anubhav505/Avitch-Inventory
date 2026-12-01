@@ -31,8 +31,9 @@
               data-name="<%= item.name %>"
               data-category="<%= item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment' %>"
               data-search="<%= [item.name,item.asset_code,item.serial_number,item.batch_number,item.vendor_name,item.category,item.chemical_form,item.glassware_type,item.material,item.equipment_type,item.model_number,item.capacity,item.unit,item.container_unit,item.capacity_unit,item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment'].filter(Boolean).join(' ').toLocaleLowerCase() %>"
-              data-balance="<%= item.quantity %>"
+              data-balance="<%= item.assignable_quantity %>"
               data-unit="<%= item.unit %>"
+              data-whole-quantity="<%= item.whole_quantity %>"
               data-chemical="<%= Boolean(item.chemical_form) %>"
               data-capacity="<%= item.container_capacity||'' %>"
               data-capacity-unit="<%= item.container_unit||'' %>"
@@ -58,7 +59,7 @@
                 <% if(item.asset_code){ %> · code <%= item.asset_code %><% } %>
                 <% if(item.serial_number){ %> · serial <%= item.serial_number %><% } %>
                 <% if(item.vendor_name){ %> · <%= item.vendor_name %><% } %>
-                · Available: <%= Number(item.quantity).toLocaleString() %> <%= item.chemical_form?'packages':item.unit %>
+                · Available: <%= Number(item.assignable_quantity).toLocaleString() %> <%= item.chemical_form?'packages':item.unit %>
               </small>
             </button>
           <% }) %>
@@ -185,13 +186,14 @@
     window.clearTimeout(productFilterTimeout);
     productFilterTimeout = null;
     const isChemical = option.dataset.chemical === 'true';
+    const wholeQuantity = option.dataset.wholeQuantity === 'true';
     const balance = Number(option.dataset.balance);
     inventoryId.value = option.dataset.id;
     searchInput.value = option.dataset.name;
     searchInput.setCustomValidity('');
     quantityInput.max = String(balance);
-    quantityInput.min = isChemical ? '1' : '0.001';
-    quantityInput.step = isChemical ? '1' : '0.001';
+    quantityInput.min = isChemical || wholeQuantity ? '1' : '0.001';
+    quantityInput.step = isChemical || wholeQuantity ? '1' : '0.001';
     quantityInput.value = '1';
     quantityLabel.firstChild.textContent = isChemical ? 'Packages to issue *' : 'Quantity *';
     if (isChemical) {

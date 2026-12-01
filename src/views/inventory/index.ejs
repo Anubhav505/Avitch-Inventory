@@ -63,7 +63,14 @@
             <% if(i.chemical_form&&i.package_breakdown&&i.package_breakdown.length){ %>
               <strong><%= i.package_type_summary.map(pack=>`${Number(pack.package_count).toLocaleString()} ${Number(pack.package_count)===1?pack.packaging_singular_label:pack.packaging_label}`).join(' · ') %></strong>
               <small><%= i.has_uniform_package_size?`${Number(i.common_package_capacity).toLocaleString()} ${i.common_package_unit} each`:'view batches for details' %></small>
-              <small><%= Number(i.total_stock_quantity).toLocaleString() %> <%= i.total_stock_unit %> total</small>
+              <% if(i.stock_unit_warning){ %>
+                <small class="danger">Total incomplete · check batch unit</small>
+              <% }else{ %>
+                <small><%= Number(i.total_stock_quantity).toLocaleString() %> <%= i.total_stock_unit %> total</small>
+              <% } %>
+            <% }else if(i.chemical_form&&i.stock_unit_warning){ %>
+              <strong class="danger">Unit data issue</strong>
+              <small>Check this batch's measurement unit</small>
             <% }else{ %>
               <strong><%= i.quantity %> <%= i.unit %></strong>
             <% } %>

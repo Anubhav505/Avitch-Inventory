@@ -15,6 +15,12 @@ const { loginLimiter } = require('../middleware/security');
 const setFlash = (req, msg, type = 'success') => {
   req.session.flash = { msg, type };
 };
+const redirectWithInventoryDraft = (req, res) => {
+  const draft = { ...req.body };
+  delete draft._csrf;
+  req.session.inventoryFormDraft = draft;
+  return res.redirect('/inventory/new');
+};
 const masterType = type => ['chemicals', 'vendors', 'glassware', 'equipment'].includes(type) ? type : null;
 router.get('/master/:type', requireAuth, requireMasterPermission, async (req, res, next) => {
   const type = masterType(req.params.type);
@@ -186,13 +192,13 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 router.post('/logout', requireAuth, async (req, res, next) => {
   try {
     await audit(req.session.user.id, 'USER_LOGOUT', 'system', null, null, req.ip);
-    req.session.destroy(error => {
-      if (error) return next(error);
-      res.redirect('/login');
-    });
   } catch (error) {
-    next(error);
+    console.error('Failed to record logout audit:', error);
   }
+  req.session.destroy(error => {
+    if (error) return next(error);
+    res.redirect('/login');
+  });
 });
 
 router.get('/', requireAuth, requirePermission('DASHBOARD_VIEW'), async (req, res, next) => {
@@ -267,14 +273,20 @@ router.get('/inventory/chemicals/:id/batches', requireAuth, requirePermission('I
 
 router.get('/inventory/new', requireAuth, requirePermission('INVENTORY_CREATE'), async (req, res, next) => {
   try {
-    res.render('inventory/form', {
-      title: 'Add inventory',
-      item: null,
+    const formData = {
       chemicals: await masters.list('chemicals'),
       vendors: await masters.list('vendors'),
       glassware: await masters.active('glassware'),
       equipment: await masters.active('equipment'),
-      teamMembers: await users.inventoryTeamMembers(req.session.user.role_name === 'Administrator'),
+      teamMembers: await users.inventoryTeamMembers(req.session.user.role_name === 'Administrator')
+    };
+    const draft = req.session.inventoryFormDraft || null;
+    delete req.session.inventoryFormDraft;
+    res.render('inventory/form', {
+      title: 'Add inventory',
+      item: null,
+      draft,
+      ...formData,
       action: '/inventory/new'
     });
   } catch (error) {
@@ -284,65 +296,75 @@ router.get('/inventory/new', requireAuth, requirePermission('INVENTORY_CREATE'),
 
 router.post('/inventory/new', requireAuth, requirePermission('INVENTORY_CREATE'), async (req, res, next) => {
   try {
-    await inventory.create(req.body, req.session.user);
-    setFlash(req, 'Inventory item created.');
+    const result = await inventory.create(req.body, req.session.user);
+    delete req.session.inventoryFormDraft;
+    setFlash(
+      req,
+      result.addedToExistingLine
+        ? 'Stock received and added to the existing batch line.'
+        : 'Inventory item created.'
+    );
     res.redirect('/inventory');
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       setFlash(
         req.body.chemical_form
-          ? 'This batch number already exists for the selected chemical.'
+          ? 'Could not save this batch line. Confirm the chemical batch migration is applied, then retry.'
           : 'Asset code or serial number already exists.',
         'error'
       );
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'FORBIDDEN') {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
     if (error.message === 'INVALID_QUANTITY') {
-      setFlash(req, 'Quantity must be greater than zero.', 'error');
-      return res.redirect('/inventory/new');
+      setFlash(req, 'Enter a valid quantity; count-based stock must use whole numbers.', 'error');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_CHEMICAL_MASTER') {
       setFlash(req, 'Select a registered chemical from the suggestions.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_ITEM_MASTER') {
       setFlash(req, 'Select one registered glassware or equipment master record.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_GLASSWARE_DETAILS') {
       setFlash(req, 'Enter the glassware type, capacity, unit, material, class and graduation.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_EQUIPMENT_DETAILS') {
       setFlash(req, 'Enter a valid equipment type and calibration or warranty details.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_VENDOR_MASTER') {
       setFlash(req, 'Select a registered vendor from the suggestions.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_RECEIVED_BY') {
       setFlash(req, 'Choose an active team member from Received by.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_ITEM_NAME') {
       setFlash(req, 'Enter a valid product name.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'INVALID_CHEMICAL') {
       setFlash(req, 'Enter a batch number, expiry date, valid container capacity and matching unit.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
-    if (error.message === 'DUPLICATE_BATCH') {
-      setFlash(req, 'This batch number already exists for the selected chemical.', 'error');
-      return res.redirect('/inventory/new');
+    if (error.message === 'BATCH_DETAILS_MISMATCH') {
+      setFlash(req, 'This batch number already exists with different expiry or manufacturing details.', 'error');
+      return redirectWithInventoryDraft(req, res);
+    }
+    if (error.message === 'AMBIGUOUS_BATCH_LINE') {
+      setFlash(req, 'More than one stock line matches this batch, package size, and location. Ask an administrator to review it.', 'error');
+      return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'CHEMICAL_TYPE_MISMATCH') {
       setFlash(req, 'The selected chemical type does not match this chemical master.', 'error');
-      return res.redirect('/inventory/new');
+      return redirectWithInventoryDraft(req, res);
     }
     next(error);
   }
@@ -352,13 +374,13 @@ router.get('/inventory/:id/history', requireAuth, requirePermission('INVENTORY_V
   try {
     const item = await inventory.get(req.params.id);
     if (!item) {
-      return res.status(403).render('errors/403', { title: 'Access denied' });
+      return res.status(404).render('errors/404', { title: 'Not found' });
     }
 
     if (req.session.user.role_name !== 'Administrator' || !req.session.user.permissions.includes('AUDIT_VIEW')) {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
-    res.redirect(`/activity-history?q=${encodeURIComponent(item.name)}`);
+    res.redirect(`/activity-history?inventory_id=${encodeURIComponent(item.id)}`);
   } catch (error) {
     next(error);
   }
@@ -397,7 +419,6 @@ router.get('/assignments', requireAuth, async (req, res, next) => {
     next(error);
   }
 });
-
 router.get('/employees', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
   try {
     res.render('employees/index', {
@@ -531,7 +552,7 @@ router.post('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREAT
       INVALID_EMPLOYEE: 'Selected employee is not active.',
       INSUFFICIENT: 'Not enough available quantity.',
       NOT_FOUND: 'Inventory item not found.',
-      INVALID_QUANTITY: 'Enter a valid quantity. Chemical stock must be issued as whole containers.',
+      INVALID_QUANTITY: 'Enter a valid quantity. Chemical packages and count-based stock must be whole numbers.',
       INVALID_REMARKS: 'Remarks must be 500 characters or fewer.'
     };
     if (messages[error.message]) {
@@ -550,7 +571,7 @@ router.post('/assignments/:id/consume', requireAuth, requirePermission('ASSIGNME
   } catch (error) {
     const messages = {
       INVALID_CONSUMPTION: 'Consumption cannot exceed the employee’s remaining balance.',
-      INVALID_QUANTITY: 'Enter a valid quantity.',
+      INVALID_QUANTITY: 'Enter a valid quantity. Count-based stock must use whole numbers.',
       INVALID_REMARKS: 'Remarks must be 500 characters or fewer.',
       NOT_CONSUMABLE: 'Only consumables can be recorded as consumed.',
       NOT_FOUND: 'Assignment not found.'
@@ -572,7 +593,7 @@ router.post('/assignments/:id/return', requireAuth, requirePermission('ASSIGNMEN
     const messages = {
       FORBIDDEN: 'You cannot access this assignment.',
       INVALID_RETURN: 'Return quantity is invalid.',
-      INVALID_QUANTITY: 'Quantity must be greater than zero.',
+      INVALID_QUANTITY: 'Enter a valid quantity. Count-based stock must use whole numbers.',
       STOCK_LIMIT: 'The return would exceed the maximum supported central stock quantity.',
       NOT_RETURNABLE: 'Only assigned equipment/assets can be returned.',
       INVALID_REMARKS: 'Remarks must be 500 characters or fewer.',
@@ -612,6 +633,10 @@ router.post('/users/new', requireAuth, requireAdmin, requirePermission('USERS_MA
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       setFlash(req, 'Employee code or email already exists.', 'error');
+      return res.redirect('/users/new');
+    }
+    if (error.message === 'INVALID_USER_FIELDS') {
+      setFlash(req, 'Employee code and name cannot be blank, and email must be valid.', 'error');
       return res.redirect('/users/new');
     }
     if (error.message === 'INVENTORY_ROLE_UNAVAILABLE') {
@@ -656,6 +681,14 @@ router.post('/users/:id/edit', requireAuth, requireAdmin, requirePermission('USE
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       setFlash(req, 'Employee code or email already exists.', 'error');
+      return res.redirect(`/users/${req.params.id}/edit`);
+    }
+    if (error.message === 'INVALID_USER_FIELDS') {
+      setFlash(req, 'Employee code and name cannot be blank, and email must be valid.', 'error');
+      return res.redirect(`/users/${req.params.id}/edit`);
+    }
+    if (error.message === 'LAST_ACTIVE_ADMIN') {
+      setFlash(req, 'You cannot deactivate the last active administrator. Activate another administrator first.', 'error');
       return res.redirect(`/users/${req.params.id}/edit`);
     }
     next(error);

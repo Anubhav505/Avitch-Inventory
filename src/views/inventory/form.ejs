@@ -1,3 +1,18 @@
+<%
+const formValues = draft || item || {};
+const selectedChemical = chemicals.find(record =>
+  String(record.id) === String(formValues.chemical_id || formValues.chemical_master_id || '')
+) || {};
+const selectedVendor = vendors.find(record =>
+  String(record.id) === String(formValues.vendor_id || formValues.vendor_master_id || '')
+) || {};
+const selectedGlassware = glassware.find(record =>
+  String(record.id) === String(formValues.glassware_master_id || '')
+) || {};
+const selectedEquipment = equipment.find(record =>
+  String(record.id) === String(formValues.equipment_master_id || '')
+) || {};
+%>
 <div class="page-head inventory-form-head">
   <div><h1><%= item?'Edit inventory':'Add inventory' %></h1></div>
   <a class="secondary button" href="/inventory">Back</a>
@@ -27,8 +42,8 @@
           inputId: 'glassware_search',
           listId: 'glassware_options',
           options: glassware,
-          selectedId: null,
-          selectedName: null,
+          selectedId: formValues.glassware_master_id,
+          selectedName: item?.glassware_master_name || selectedGlassware.name,
           disabledUntilChemicalType: false,
           initiallyHidden: false,
           required: false
@@ -41,8 +56,8 @@
           inputId: 'equipment_search',
           listId: 'equipment_options',
           options: equipment,
-          selectedId: null,
-          selectedName: null,
+          selectedId: formValues.equipment_master_id,
+          selectedName: item?.equipment_master_name || selectedEquipment.name,
           disabledUntilChemicalType: false,
           initiallyHidden: false,
           required: false
@@ -58,18 +73,18 @@
       <label class="chemical-type-field">Chemical type
         <select id="chemical_form" name="chemical_form" <%= item?.chemical_form?'disabled':'' %>>
           <option value=""><%= item?'Not a chemical':'Select type' %></option>
-          <option value="LIQUID" <%= item?.chemical_form==='LIQUID'?'selected':'' %>>Liquid</option>
-          <option value="POWDER" <%= item?.chemical_form==='POWDER'?'selected':'' %>>Powder</option>
-          <option value="PALLETS" <%= item?.chemical_form==='PALLETS'?'selected':'' %>>Pallets</option>
-          <option value="GRANULES" <%= item?.chemical_form==='GRANULES'?'selected':'' %>>Granules</option>
+          <option value="LIQUID" <%= formValues.chemical_form==='LIQUID'?'selected':'' %>>Liquid</option>
+          <option value="POWDER" <%= formValues.chemical_form==='POWDER'?'selected':'' %>>Powder</option>
+          <option value="PALLETS" <%= formValues.chemical_form==='PALLETS'?'selected':'' %>>Pallets</option>
+          <option value="GRANULES" <%= formValues.chemical_form==='GRANULES'?'selected':'' %>>Granules</option>
         </select>
         <% if(item?.chemical_form){ %><input type="hidden" name="chemical_form" value="<%= item.chemical_form %>"><% } %>
       </label>
       <% if(!item){ %>
         <label class="chemical-create-toggle">
-          <input id="create_new_chemical" type="checkbox"> Create a new chemical
+          <input id="create_new_chemical" name="create_new_chemical" type="checkbox" <%= formValues.create_new_chemical?'checked':'' %>> Create a new chemical
         </label>
-        <label id="new_chemical_name_field" hidden>New chemical name *<input id="chemical_name" name="chemical_name" maxlength="150"></label>
+        <label id="new_chemical_name_field" hidden>New chemical name *<input id="chemical_name" name="chemical_name" maxlength="150" value="<%= formValues.chemical_name||'' %>"></label>
       <% } %>
       <%- include('../partials/master-autocomplete', {
         label: 'Chemical name',
@@ -77,74 +92,74 @@
         inputId: 'chemical_search',
         listId: 'chemical_options',
         options: chemicals,
-        selectedId: item?.chemical_master_id,
-        selectedName: item?.chemical_master_name,
+        selectedId: formValues.chemical_id || formValues.chemical_master_id,
+        selectedName: item?.chemical_master_name || selectedChemical.name,
         disabledUntilChemicalType: true,
         initiallyHidden: Boolean(item && !item.chemical_form),
-        required: Boolean(item?.chemical_form)
+        required: Boolean(formValues.chemical_form)
       }) %>
     </div>
     <% if(!item){ %><p id="chemical-type-warning" class="span-2 chemical-type-warning" role="alert" hidden>Please choose a chemical type.</p><% } %>
-    <div id="chemical_fields" class="span-2 grid-form" <%= item?.chemical_form?'':'hidden' %>>
+    <div id="chemical_fields" class="span-2 grid-form" <%= formValues.chemical_form?'':'hidden' %>>
       <div class="chemical-capacity-row">
         <label>Qty received from vendor (packages) *
-          <input id="package_count" type="number" step="1" min="1" name="package_count" value="<%= item?.package_count??'' %>" <%= item?'readonly':'' %>>
+          <input id="package_count" type="number" step="1" min="1" name="package_count" value="<%= formValues.package_count??'' %>" <%= item?'readonly':'' %>>
         </label>
         <label>Container capacity *
-          <input type="number" step="0.001" min="0.001" name="container_capacity" value="<%= item?.container_capacity||'' %>">
+          <input type="number" step="0.001" min="0.001" name="container_capacity" value="<%= formValues.container_capacity||'' %>">
         </label>
         <label>Capacity unit *
           <select name="container_unit">
             <% ['ml','L','mg','g','kg'].forEach(x=>{ %>
-              <option value="<%= x %>" <%= (item?.container_unit||'ml')===x?'selected':'' %>><%= x %></option>
+              <option value="<%= x %>" <%= (formValues.container_unit||'ml')===x?'selected':'' %>><%= x %></option>
             <% }) %>
           </select>
         </label>
       </div>
       <p id="chemical-total-preview" class="span-2 muted"></p>
     </div>
-    <div id="glassware_fields" class="span-2 grid-form" <%= item?.glassware_master_id?'':'hidden' %>>
-      <label>Glassware type *<input name="glassware_type" maxlength="100" data-master-required value="<%= item?.glassware_type||'' %>"></label>
-      <label>Capacity *<input type="number" step="0.001" min="0.001" max="999999999.999" name="capacity" data-master-required value="<%= item?.capacity||'' %>"></label>
+    <div id="glassware_fields" class="span-2 grid-form" <%= formValues.glassware_master_id?'':'hidden' %>>
+      <label>Glassware type *<input name="glassware_type" maxlength="100" data-master-required value="<%= formValues.glassware_type||'' %>"></label>
+      <label>Capacity *<input type="number" step="0.001" min="0.001" max="999999999.999" name="capacity" data-master-required value="<%= formValues.capacity||'' %>"></label>
       <label>Capacity unit *
         <select name="capacity_unit" data-master-required>
-          <% ['ml','L','µl'].forEach(x=>{ %><option value="<%= x %>" <%= (item?.capacity_unit||'ml')===x?'selected':'' %>><%= x %></option><% }) %>
+          <% ['ml','L','µl'].forEach(x=>{ %><option value="<%= x %>" <%= (formValues.capacity_unit||'ml')===x?'selected':'' %>><%= x %></option><% }) %>
         </select>
       </label>
-      <label>Material *<input name="material" maxlength="100" data-master-required value="<%= item?.material||'' %>"></label>
+      <label>Material *<input name="material" maxlength="100" data-master-required value="<%= formValues.material||'' %>"></label>
       <label>Class *
         <select name="glass_class" data-master-required>
-          <% [['CLASS_A','Class A'],['CLASS_B','Class B'],['NOT_APPLICABLE','Not Applicable']].forEach(([value,label])=>{ %><option value="<%= value %>" <%= (item?.glass_class||'NOT_APPLICABLE')===value?'selected':'' %>><%= label %></option><% }) %>
+          <% [['CLASS_A','Class A'],['CLASS_B','Class B'],['NOT_APPLICABLE','Not Applicable']].forEach(([value,label])=>{ %><option value="<%= value %>" <%= (formValues.glass_class||'NOT_APPLICABLE')===value?'selected':'' %>><%= label %></option><% }) %>
         </select>
       </label>
       <label>Graduation *
         <select name="graduation" data-master-required>
-          <% [['GRADUATED','Graduated'],['NON_GRADUATED','Non-graduated']].forEach(([value,label])=>{ %><option value="<%= value %>" <%= (item?.graduation||'NON_GRADUATED')===value?'selected':'' %>><%= label %></option><% }) %>
+          <% [['GRADUATED','Graduated'],['NON_GRADUATED','Non-graduated']].forEach(([value,label])=>{ %><option value="<%= value %>" <%= (formValues.graduation||'NON_GRADUATED')===value?'selected':'' %>><%= label %></option><% }) %>
         </select>
       </label>
     </div>
-    <div id="equipment_fields" class="span-2 grid-form" <%= item?.equipment_master_id?'':'hidden' %>>
-      <label>Equipment type *<input name="equipment_type" maxlength="100" data-master-required value="<%= item?.equipment_type||'' %>"></label>
-      <label>Model number<input name="model_number" maxlength="100" value="<%= item?.model_number||'' %>"></label>
-      <label class="span-2">Technical specifications<textarea name="technical_specifications" maxlength="4000" rows="3"><%= item?.technical_specifications||'' %></textarea></label>
+    <div id="equipment_fields" class="span-2 grid-form" <%= formValues.equipment_master_id?'':'hidden' %>>
+      <label>Equipment type *<input name="equipment_type" maxlength="100" data-master-required value="<%= formValues.equipment_type||'' %>"></label>
+      <label>Model number<input name="model_number" maxlength="100" value="<%= formValues.model_number||'' %>"></label>
+      <label class="span-2">Technical specifications<textarea name="technical_specifications" maxlength="4000" rows="3"><%= formValues.technical_specifications||'' %></textarea></label>
       <label>Calibration required *
         <select id="calibration_required" name="calibration_required" data-master-required>
-          <option value="0" <%= String(item?.calibration_required??0)==='0'?'selected':'' %>>No</option>
-          <option value="1" <%= String(item?.calibration_required??0)==='1'?'selected':'' %>>Yes</option>
+          <option value="0" <%= String(formValues.calibration_required??0)==='0'?'selected':'' %>>No</option>
+          <option value="1" <%= String(formValues.calibration_required??0)==='1'?'selected':'' %>>Yes</option>
         </select>
       </label>
-      <label id="calibration_frequency_field" <%= String(item?.calibration_required||0)==='1'?'':'hidden' %>>Calibration frequency<input id="calibration_frequency" name="calibration_frequency" maxlength="100" value="<%= item?.calibration_frequency||'' %>" <%= String(item?.calibration_required||0)==='1'?'required':'' %>></label>
+      <label id="calibration_frequency_field" <%= String(formValues.calibration_required||0)==='1'?'':'hidden' %>>Calibration frequency<input id="calibration_frequency" name="calibration_frequency" maxlength="100" value="<%= formValues.calibration_frequency||'' %>" <%= String(formValues.calibration_required||0)==='1'?'required':'' %>></label>
       <label>Warranty applicable *
         <select name="warranty_applicable" data-master-required>
-          <option value="0" <%= String(item?.warranty_applicable??0)==='0'?'selected':'' %>>No</option>
-          <option value="1" <%= String(item?.warranty_applicable??0)==='1'?'selected':'' %>>Yes</option>
+          <option value="0" <%= String(formValues.warranty_applicable??0)==='0'?'selected':'' %>>No</option>
+          <option value="1" <%= String(formValues.warranty_applicable??0)==='1'?'selected':'' %>>Yes</option>
         </select>
       </label>
     </div>
-    <label id="quantity_field" data-chemical-type-required <%= item?.chemical_form?'hidden':'' %>><%= item?'Quantity':'Qty received from vendor' %> *<input id="quantity" type="number" step="0.001" min="0.001" name="quantity" required value="<%= item?.quantity??1 %>" <%= item?'readonly':'' %>></label>
-    <label id="stock_unit_field" data-chemical-type-required <%= item?.chemical_form?'hidden':'' %>>Unit *<input id="unit" name="unit" maxlength="30" value="<%= item?.unit||'Piece' %>" required <%= item?'readonly':'' %>></label>
-    <label id="chemical_unit_field" data-chemical-type-required <%= item?.chemical_form?'':'hidden' %>>Package unit *
-      <% const selectedPackaging=item?.packaging_type||item?.unit||'Bottle'; %>
+    <label id="quantity_field" data-chemical-type-required <%= formValues.chemical_form?'hidden':'' %>><%= item?'Quantity':'Qty received from vendor' %> *<input id="quantity" type="number" step="0.001" min="0.001" name="quantity" required value="<%= formValues.quantity??1 %>" <%= item?'readonly':'' %>></label>
+    <label id="stock_unit_field" data-chemical-type-required <%= formValues.chemical_form?'hidden':'' %>>Unit *<input id="unit" name="unit" maxlength="30" value="<%= formValues.unit||'Piece' %>" required <%= item?'readonly':'' %>></label>
+    <label id="chemical_unit_field" data-chemical-type-required <%= formValues.chemical_form?'':'hidden' %>>Package unit *
+      <% const selectedPackaging=formValues.packaging_type||formValues.unit||'Bottle'; %>
       <% if(item){ %>
         <input id="chemical_package_unit" value="<%= selectedPackaging %>" readonly>
         <input type="hidden" name="packaging_type" value="<%= selectedPackaging %>">
@@ -162,21 +177,21 @@
       inputId: 'vendor_search',
       listId: 'vendor_options',
       options: vendors,
-      selectedId: item?.vendor_master_id,
-      selectedName: item?.vendor_master_name,
+      selectedId: formValues.vendor_id || formValues.vendor_master_id,
+      selectedName: item?.vendor_master_name || selectedVendor.name,
       disabledUntilChemicalType: true,
       initiallyHidden: false,
       required: false
     }) %>
-    <label data-chemical-type-required>Bill no.<input id="vendor_bill_no" name="vendor_bill_no" value="<%= item?.vendor_bill_no||'' %>"></label>
-    <label data-chemical-type-required>Make / Grade<input id="make_grade" name="make_grade" value="<%= item?.make_grade||'' %>"></label>
+    <label data-chemical-type-required>Bill no.<input id="vendor_bill_no" name="vendor_bill_no" value="<%= formValues.vendor_bill_no||'' %>"></label>
+    <label data-chemical-type-required>Make / Grade<input id="make_grade" name="make_grade" value="<%= formValues.make_grade||'' %>"></label>
     <div class="received-by-field" data-chemical-type-required>
       <label for="received_by_search">Received by</label>
       <div class="received-by-combobox" data-received-by>
         <input id="received_by_search" type="text" role="combobox" aria-autocomplete="list"
           aria-haspopup="listbox" aria-expanded="false" aria-controls="received_by_options"
-          autocomplete="off" placeholder="Search inventory team" value="<%= item?.received_by||'' %>">
-        <input id="received_by" type="hidden" name="received_by" value="<%= item?.received_by||'' %>">
+          autocomplete="off" placeholder="Search inventory team" value="<%= formValues.received_by||'' %>">
+        <input id="received_by" type="hidden" name="received_by" value="<%= formValues.received_by||'' %>">
         <button type="button" class="received-by-toggle" aria-label="Show inventory team members" aria-expanded="false"></button>
         <div id="received_by_options" class="master-autocomplete-list received-by-options" role="listbox" hidden>
           <% teamMembers.forEach((member,index)=>{ %>
@@ -191,11 +206,11 @@
         </div>
       </div>
     </div>
-    <label data-chemical-type-required>Date of receiving<input id="received_date" type="date" name="received_date" value="<%= item?.received_date||'' %>"></label>
-    <label data-chemical-type-required>Batch number<input id="batch_number" name="batch_number" value="<%= item?.batch_number||'' %>"></label>
-    <label data-chemical-type-required>Mfg. date<input id="manufacturer" type="date" name="manufacturer" value="<%= item?.manufacturer||'' %>"></label>
-    <label data-chemical-type-required>Expiry date<input id="expiry_date" type="date" name="expiry_date" value="<%= item?.expiry_date||'' %>"></label>
-    <label class="span-2" data-chemical-type-required>Description<textarea name="description" rows="3"><%= item?.description||'' %></textarea></label>
+    <label data-chemical-type-required>Date of receiving<input id="received_date" type="date" name="received_date" value="<%= formValues.received_date||'' %>"></label>
+    <label data-chemical-type-required>Batch number<input id="batch_number" name="batch_number" value="<%= formValues.batch_number||'' %>"></label>
+    <label data-chemical-type-required>Mfg. date<input id="manufacturer" type="date" name="manufacturer" value="<%= formValues.manufacturer||'' %>"></label>
+    <label data-chemical-type-required>Expiry date<input id="expiry_date" type="date" name="expiry_date" value="<%= formValues.expiry_date||'' %>"></label>
+    <label class="span-2" data-chemical-type-required>Description<textarea name="description" rows="3"><%= formValues.description||'' %></textarea></label>
     <div class="span-2 form-actions" data-chemical-type-required><button class="primary">Save inventory</button><a class="secondary button" href="/inventory">Cancel</a></div>
   </form>
 </section>
@@ -233,7 +248,9 @@
   const createNewChemical = document.getElementById('create_new_chemical');
   const newChemicalNameField = document.getElementById('new_chemical_name_field');
   const newChemicalName = document.getElementById('chemical_name');
-  let activeCategory = isNewInventory ? 'chemical' : null;
+  let activeCategory = isNewInventory
+    ? (formValues.glassware_master_id ? 'glassware' : formValues.equipment_master_id ? 'equipment' : 'chemical')
+    : null;
 
   function updateCalibrationFrequencyVisibility() {
     const required = !equipmentFields.hidden && document.getElementById('calibration_required').value === '1';
@@ -644,8 +661,9 @@
     }
     updateInventoryMasterFields();
     if (!quantity.readOnly) {
-      quantity.step = isChemical ? '1' : '0.001';
-      quantity.min = isChemical ? '1' : '0.001';
+      const wholeQuantity = itemType.value === 'ASSET';
+      quantity.step = isChemical || wholeQuantity ? '1' : '0.001';
+      quantity.min = isChemical || wholeQuantity ? '1' : '0.001';
     }
     Array.from(capacityUnit.options).forEach(option => {
       option.hidden = isChemical && (chemicalForm.value === 'LIQUID'

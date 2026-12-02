@@ -179,6 +179,65 @@ async function get(type, rawId) {
   return rows[0] || null;
 }
 
+async function renameChemicalProducts(conn, chemicalId, name) {
+  const [products] = await conn.query(`
+    SELECT p.id,p.item_type,p.unit,p.minimum_stock
+    FROM inventory_products p
+    WHERE EXISTS (
+      SELECT 1
+      FROM inventory_items i
+      WHERE i.product_id=p.id AND i.chemical_id=?
+    )
+    ORDER BY p.id
+    FOR UPDATE
+  `, [chemicalId]);
+
+  for (const product of products) {
+    const [matchingProducts] = await conn.query(`
+      SELECT id
+      FROM inventory_products
+      WHERE name=? AND item_type=? AND unit=?
+      LIMIT 1
+      FOR UPDATE
+    `, [name, product.item_type, product.unit]);
+
+    let targetId;
+    if (matchingProducts.length) {
+      targetId = matchingProducts[0].id;
+    } else {
+      const [otherItems] = await conn.query(`
+        SELECT id
+        FROM inventory_items
+        WHERE product_id=?
+          AND (chemical_id IS NULL OR chemical_id<>?)
+        LIMIT 1
+        FOR UPDATE
+      `, [product.id, chemicalId]);
+
+      if (otherItems.length) {
+        const [inserted] = await conn.query(`
+          INSERT INTO inventory_products(name,item_type,unit,minimum_stock)
+          VALUES(?,?,?,?)
+        `, [name, product.item_type, product.unit, product.minimum_stock]);
+        targetId = inserted.insertId;
+      } else {
+        await conn.query(
+          'UPDATE inventory_products SET name=? WHERE id=?',
+          [name, product.id]
+        );
+        targetId = product.id;
+      }
+    }
+
+    if (String(targetId) !== String(product.id)) {
+      await conn.query(
+        'UPDATE inventory_items SET product_id=? WHERE product_id=? AND chemical_id=?',
+        [targetId, product.id, chemicalId]
+      );
+    }
+  }
+}
+
 async function create(type, data, actor) {
   const config = configFor(type);
   const values = validate(type, data);
@@ -218,7 +277,9 @@ async function update(type, rawId, data, actor) {
       `UPDATE ${config.table} SET ${columns.map(column => `${column}=?`).join(',')} WHERE id=?`,
       [...columns.map(column => values[column]), id]
     );
-    if (type === 'glassware' || type === 'equipment') {
+    if (type === 'chemicals') {
+      await renameChemicalProducts(conn, id, values.name);
+    } else if (type === 'glassware' || type === 'equipment') {
       await conn.query(
         `UPDATE inventory_products p
          JOIN inventory_items i ON i.product_id=p.id

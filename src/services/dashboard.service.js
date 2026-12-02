@@ -58,20 +58,48 @@ async function dashboard() {
     WHERE b.balance>0 AND a.employee_id IS NOT NULL
   `);
 
-  const [assignedByUnit] = await db.query(`
-    SELECT a.unit,COALESCE(SUM(b.balance),0) AS quantity
+  const [assignedCategoryTotals] = await db.query(`
+    SELECT CASE
+             WHEN i.chemical_id IS NOT NULL THEN 'chemicals'
+             WHEN i.glassware_master_id IS NOT NULL THEN 'glassware'
+             WHEN i.equipment_master_id IS NOT NULL THEN 'equipment'
+           END AS category,
+           COALESCE(SUM(CASE
+             WHEN i.chemical_id IS NOT NULL
+               THEN b.balance/NULLIF(COALESCE(a.container_capacity,i.container_capacity),0)
+             ELSE b.balance
+           END),0) AS quantity
     FROM inventory_assignments a
+    JOIN inventory_items i ON i.id=a.inventory_id
     JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
     WHERE b.balance>0
-    GROUP BY a.unit
-    ORDER BY a.unit
+      AND (i.chemical_id IS NOT NULL OR i.glassware_master_id IS NOT NULL
+           OR i.equipment_master_id IS NOT NULL)
+    GROUP BY CASE
+               WHEN i.chemical_id IS NOT NULL THEN 'chemicals'
+               WHEN i.glassware_master_id IS NOT NULL THEN 'glassware'
+               WHEN i.equipment_master_id IS NOT NULL THEN 'equipment'
+             END
   `);
+  const assignedByCategory = { chemicals: 0, glassware: 0, equipment: 0 };
+  for (const total of assignedCategoryTotals) {
+    assignedByCategory[total.category] = Number(total.quantity);
+  }
 
   const [employeeBalances] = await db.query(`
     SELECT a.employee_id,e.employee_code,
            COALESCE(e.name,u.name,'Deleted employee') AS employee_name,
-           i.id AS inventory_id,i.product_id,i.name AS item_name,a.unit,
-           SUM(b.balance) AS quantity
+           i.id AS inventory_id,i.product_id,i.name AS item_name,
+           CASE
+             WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
+               THEN COALESCE(NULLIF(i.packaging_type,''),'packages')
+             ELSE a.unit
+           END AS unit,
+           SUM(CASE
+             WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
+               THEN b.balance/NULLIF(COALESCE(a.container_capacity,i.container_capacity),0)
+             ELSE b.balance
+           END) AS quantity
     FROM inventory_assignments a
     JOIN inventory_items i ON i.id=a.inventory_id
     JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
@@ -79,7 +107,11 @@ async function dashboard() {
     LEFT JOIN users u ON u.id=a.user_id
     WHERE b.balance>0
     GROUP BY a.employee_id,e.employee_code,e.name,u.name,i.id,i.product_id,
-             i.name,a.unit
+             i.name,CASE
+               WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
+                 THEN COALESCE(NULLIF(i.packaging_type,''),'packages')
+               ELSE a.unit
+             END
     ORDER BY employee_name,i.name
     LIMIT 100
   `);
@@ -139,7 +171,7 @@ async function dashboard() {
     summary,
     availableByCategory,
     assignmentSummary,
-    assignedByUnit,
+    assignedByCategory,
     employeeBalances,
     lowStockProducts,
     expiringBatches,

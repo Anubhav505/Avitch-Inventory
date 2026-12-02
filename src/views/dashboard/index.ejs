@@ -52,19 +52,23 @@
 
   <section class="card overview-card" id="assigned-stock">
     <div class="overview-card-head">
-      <h2>With employees</h2>
+      <h2>Assigned to employees</h2>
       <% if(user.permissions.includes('ASSIGNMENT_CREATE')||user.permissions.includes('ASSIGNMENT_RETURN')||user.permissions.includes('ASSIGNMENT_CONSUME')){ %><a href="/assignments">Assignments</a><% } %>
     </div>
-    <% if(data.assignedByUnit.length){ %>
-      <div class="overview-unit-list">
-        <% data.assignedByUnit.forEach(stock=>{ %>
-          <div class="overview-unit">
-            <strong><%= Number(stock.quantity).toLocaleString() %></strong>
-            <span><%= stock.unit %></span>
-          </div>
-        <% }) %>
+    <div class="overview-category-list">
+      <div class="overview-category">
+        <span>Chemicals</span>
+        <strong><%= Number(data.assignedByCategory.chemicals).toLocaleString() %></strong>
       </div>
-    <% }else{ %><p class="overview-empty">No stock assigned</p><% } %>
+      <div class="overview-category">
+        <span>Glassware</span>
+        <strong><%= Number(data.assignedByCategory.glassware).toLocaleString() %></strong>
+      </div>
+      <div class="overview-category">
+        <span>Equipment &amp; instruments</span>
+        <strong><%= Number(data.assignedByCategory.equipment).toLocaleString() %></strong>
+      </div>
+    </div>
   </section>
 </div>
 

@@ -249,7 +249,7 @@ const selectedEquipment = equipment.find(record =>
   const newChemicalNameField = document.getElementById('new_chemical_name_field');
   const newChemicalName = document.getElementById('chemical_name');
   let activeCategory = isNewInventory
-    ? (formValues.glassware_master_id ? 'glassware' : formValues.equipment_master_id ? 'equipment' : 'chemical')
+    ? (glasswareMaster?.value ? 'glassware' : equipmentMaster?.value ? 'equipment' : 'chemical')
     : null;
 
   function updateCalibrationFrequencyVisibility() {

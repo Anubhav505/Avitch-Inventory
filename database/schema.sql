@@ -1,7 +1,8 @@
 CREATE DATABASE IF NOT EXISTS company_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE company_inventory;
 
--- Fresh schema. If you already have data you need to keep, back it up before rebuilding.
+-- Canonical fresh-install schema with the current database structure.
+-- Back up existing data before rebuilding; this script drops application tables.
 DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS inventory_transactions;
 DROP TABLE IF EXISTS inventory_assignments;

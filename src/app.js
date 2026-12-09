@@ -82,8 +82,6 @@ app.use(csrf());
 //These variables are available in every EJS template.
 
 app.use((req, res, next) => {
-  res.locals.appName =
-    process.env.APP_NAME || 'Avitech Inventory';
   res.locals.title = 'Inventory';
   res.locals.csrfToken = req.csrfToken();
   res.locals.user = req.session.user || null;

@@ -5,7 +5,7 @@ cd /d "%~dp0"
 netstat -ano | findstr /R /C:":3000 .*LISTENING" >nul
 if not errorlevel 1 goto open_app
 
-start "" /b cmd /c "npm start"
+start "" /b cmd /c "npm.cmd start"
 
 for /L %%i in (1,1,30) do (
     netstat -ano | findstr /R /C:":3000 .*LISTENING" >nul

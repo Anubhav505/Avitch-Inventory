@@ -521,40 +521,66 @@ async function chemicalBatches(rawChemicalId) {
   };
 }
 
-async function batchRecords(search) {
+async function billRecords(search) {
   const params = [];
   let filter = '';
   if (search) {
-    filter = ' AND i.batch_number LIKE ?';
+    filter = ' WHERE vendor_bill_no LIKE ?';
     params.push(`%${search}%`);
   }
 
   const [rows] = await db.query(`
-    SELECT i.batch_number,
-           COUNT(*) AS line_count,
-           COUNT(DISTINCT i.name) AS chemical_count,
-           COUNT(DISTINCT i.vendor_bill_no) AS bill_count,
-           MIN(i.received_date) AS first_received_date
-    FROM inventory_items i
-    WHERE i.chemical_form IS NOT NULL
-      AND i.batch_number IS NOT NULL
-      ${filter}
-    GROUP BY i.batch_number
-    ORDER BY i.batch_number ASC
+    SELECT vendor_bill_no,COUNT(*) AS line_count,
+           COUNT(DISTINCT name) AS chemical_count,
+           MIN(received_date) AS first_received_date
+    FROM (
+      SELECT r.vendor_bill_no,COALESCE(c.name,i.name) AS name,r.receipt_date AS received_date
+      FROM inventory_stock_receipts r
+      JOIN inventory_items i ON i.id=r.inventory_id
+      LEFT JOIN chemical_master c ON c.id=i.chemical_id
+      WHERE i.chemical_form IS NOT NULL AND r.vendor_bill_no IS NOT NULL
+      UNION ALL
+      SELECT i.vendor_bill_no,COALESCE(c.name,i.name) AS name,i.received_date
+      FROM inventory_items i
+      LEFT JOIN chemical_master c ON c.id=i.chemical_id
+      WHERE i.chemical_form IS NOT NULL AND i.vendor_bill_no IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_stock_receipts r WHERE r.inventory_id=i.id
+        )
+    ) bill_lines
+    ${filter}
+    GROUP BY vendor_bill_no
+    ORDER BY vendor_bill_no ASC
   `, params);
   return rows;
 }
 
-async function batchRecord(batchNumber) {
-  const batch = String(batchNumber || '').trim();
-  if (!batch || batch.length > 100) throw new Error('INVALID_BATCH');
+async function billRecord(billNumber) {
+  const bill = String(billNumber || '').trim();
+  if (!bill || bill.length > 100) throw new Error('INVALID_BILL');
 
   const [lines] = await db.query(`
-    SELECT i.id,COALESCE(c.name,i.name) AS name,i.chemical_form,i.batch_number,
-           COALESCE(v.name,i.vendor_name) AS vendor_name,i.vendor_bill_no,i.received_date,i.received_by,
+    SELECT r.id AS receipt_id,i.id,COALESCE(c.name,i.name) AS name,i.chemical_form,i.batch_number,
+           COALESCE(rv.name,iv.name,i.vendor_name) AS vendor_name,r.vendor_bill_no,
+           DATE_FORMAT(COALESCE(r.receipt_date,i.received_date),'%Y-%m-%d') AS received_date,
+           COALESCE(r.received_by,i.received_by) AS received_by,
            i.make_grade,i.manufacturer,i.expiry_date,i.location,
-           i.quantity,i.unit,i.container_capacity,i.container_unit,i.packaging_type,
-           COALESCE((
+           i.unit,r.package_count,r.package_capacity,r.measurement_unit,
+           r.packaging_type,r.received_quantity AS quantity_received
+    FROM inventory_stock_receipts r
+    JOIN inventory_items i ON i.id=r.inventory_id
+    LEFT JOIN chemical_master c ON c.id=i.chemical_id
+    LEFT JOIN vendor_master rv ON rv.id=r.vendor_id
+    LEFT JOIN vendor_master iv ON iv.id=i.vendor_id
+    WHERE i.chemical_form IS NOT NULL
+      AND r.vendor_bill_no=?
+    UNION ALL
+    SELECT NULL AS receipt_id,i.id,COALESCE(c.name,i.name) AS name,i.chemical_form,i.batch_number,
+           COALESCE(v.name,i.vendor_name) AS vendor_name,i.vendor_bill_no,
+           DATE_FORMAT(i.received_date,'%Y-%m-%d') AS received_date,i.received_by,
+           i.make_grade,i.manufacturer,i.expiry_date,i.location,
+           i.unit,i.package_count,i.container_capacity,i.container_unit,
+           i.packaging_type,COALESCE((
              SELECT SUM(
                CASE
                  WHEN COALESCE(JSON_UNQUOTE(JSON_EXTRACT(t.details,'$.restock')),'false')='true' THEN 0
@@ -568,26 +594,31 @@ async function batchRecord(batchNumber) {
     LEFT JOIN chemical_master c ON c.id=i.chemical_id
     LEFT JOIN vendor_master v ON v.id=i.vendor_id
     WHERE i.chemical_form IS NOT NULL
-      AND i.batch_number=?
-    ORDER BY i.name ASC,i.container_capacity ASC,i.container_unit ASC,i.id ASC
-  `, [batch]);
+      AND i.vendor_bill_no=?
+      AND NOT EXISTS (
+        SELECT 1 FROM inventory_stock_receipts r WHERE r.inventory_id=i.id
+      )
+    ORDER BY name ASC,package_capacity ASC,measurement_unit ASC,id ASC
+  `, [bill, bill]);
   if (!lines.length) return null;
 
   return {
-    batch_number: batch,
+    bill_number: bill,
     lines: lines.map(line => {
       const stockUnit = normalizeUnit(line.unit);
-      const containerUnit = normalizeUnit(line.container_unit);
-      const containerCapacity = Number(line.container_capacity);
+      const containerUnit = normalizeUnit(line.measurement_unit);
+      const containerCapacity = Number(line.package_capacity);
       const receivedBaseQuantity = stockUnit
         ? toBaseUnit(line.quantity_received, stockUnit)
         : null;
       const packageCapacityBase = containerUnit && containerCapacity > 0
         ? toBaseUnit(containerCapacity, containerUnit)
         : null;
-      const packageCount = receivedBaseQuantity !== null && packageCapacityBase
-        ? Number((receivedBaseQuantity / packageCapacityBase).toFixed(3))
-        : null;
+      const packageCount = line.receipt_id === null
+        ? receivedBaseQuantity !== null && packageCapacityBase
+          ? Number((receivedBaseQuantity / packageCapacityBase).toFixed(3))
+          : null
+        : Number(line.package_count);
       const packagingType = String(line.packaging_type || 'package').trim().toLowerCase();
       return {
         ...line,
@@ -728,6 +759,9 @@ async function create(data, user) {
     const receivedDate = String(data.received_date || '').trim();
     const vendorName = vendorMaster?.name || null;
     const vendorBillNo = String(data.vendor_bill_no || '').trim();
+    if (chemical && (!vendorBillNo || vendorBillNo.length > 100)) {
+      throw new Error('INVALID_BILL_NUMBER');
+    }
     const makeGrade = String(data.make_grade || '').trim();
     const receivedBy = await validateReceivedBy(conn, data.received_by, user);
     const stockUnit = chemical ? chemical.unit : String(data.unit || 'Piece').trim() || 'Piece';
@@ -1168,8 +1202,8 @@ module.exports = {
   assignableItems,
   get,
   chemicalBatches,
-  batchRecords,
-  batchRecord,
+  billRecords,
+  billRecord,
   create,
   assign,
   consumeAssignment,

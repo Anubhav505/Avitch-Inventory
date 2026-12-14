@@ -183,7 +183,7 @@ const selectedEquipment = equipment.find(record =>
       initiallyHidden: false,
       required: false
     }) %>
-    <label data-chemical-type-required>Bill no.<input id="vendor_bill_no" name="vendor_bill_no" value="<%= formValues.vendor_bill_no||'' %>"></label>
+    <label data-chemical-type-required>Bill number *<input id="vendor_bill_no" name="vendor_bill_no" maxlength="100" required value="<%= formValues.vendor_bill_no||'' %>"></label>
     <label data-chemical-type-required>Make / Grade<input id="make_grade" name="make_grade" value="<%= formValues.make_grade||'' %>"></label>
     <div class="received-by-field" data-chemical-type-required>
       <label for="received_by_search">Received by</label>

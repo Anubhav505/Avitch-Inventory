@@ -97,7 +97,7 @@
   <section class="card overview-card" id="expiry-alerts">
     <div class="overview-card-head">
       <h2>Expiring batches</h2>
-      <% if(user.permissions.includes('INVENTORY_VIEW')){ %><a href="/inventory/batches">All batches</a><% } %>
+      <% if(user.permissions.includes('INVENTORY_VIEW')){ %><a href="/inventory/bills">Bill records</a><% } %>
     </div>
     <% if(data.expiringBatches.length){ %>
       <div class="overview-list">

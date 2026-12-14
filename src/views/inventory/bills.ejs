@@ -1,0 +1,42 @@
+<div class="page-head">
+    <h1>Bill records</h1>
+</div>
+
+<form class="toolbar" method="get" action="/inventory/bills">
+    <input type="search" name="q" value="<%= query %>" placeholder="Search bill number" aria-label="Search bill number">
+    <button class="secondary">Search</button>
+</form>
+
+<section class="card batch-record-list">
+    <% if (!bills.length) { %>
+        <div class="empty">
+            <%= query ? 'No matching bill records.' : 'No chemical bills with bill numbers have been entered yet.' %>
+        </div>
+    <% } else { %>
+        <% bills.forEach(bill => { %>
+            <article class="batch-record-card">
+                <div>
+                    <h2>Bill : <%= bill.vendor_bill_no %></h2>
+
+                    <p class="muted">
+                        <%= bill.chemical_count %> chemicals ·
+                        <%= bill.line_count %> receipt lines
+                    </p>
+
+                    <% if (bill.first_received_date) { %>
+                        <small class="muted">
+                            First received <%= bill.first_received_date %>
+                        </small>
+                    <% } %>
+                </div>
+
+                <a
+                    href="/inventory/bills/record?bill_number=<%= encodeURIComponent(bill.vendor_bill_no) %>"
+                    class="primary button"
+                >
+                    Open bill record
+                </a>
+            </article>
+        <% }) %>
+    <% } %>
+</section>

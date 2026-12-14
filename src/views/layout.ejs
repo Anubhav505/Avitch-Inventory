@@ -17,7 +17,7 @@
         <!-- Main layout for logged-in users -->
         <div class="app-layout">
             <%- include('partials/nav') %>
-            <main class="shell<%= path.startsWith('/users') ? ' team-shell' : path.startsWith('/master/') ? ' master-shell' : (path === '/inventory' || /^\/inventory\/batches/.test(path)) ? ' inventory-list-shell' : path === '/inventory/new' ? ' inventory-form-shell' : path.startsWith('/assignments') ? ' assignment-shell' : path === '/' ? ' overview-shell' : '' %>">
+            <main class="shell<%= path.startsWith('/users') ? ' team-shell' : path.startsWith('/master/') ? ' master-shell' : (path === '/inventory' || /^\/inventory\/(?:batches|bills)/.test(path)) ? ' inventory-list-shell' : path === '/inventory/new' ? ' inventory-form-shell' : path.startsWith('/assignments') ? ' assignment-shell' : path === '/' ? ' overview-shell' : '' %>">
     <% } else { %>
         <!-- Layout for login and other public pages -->
         <%- include('partials/theme-toggle', { themeToggleClass: 'auth-theme-toggle' }) %>

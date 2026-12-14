@@ -1,34 +1,34 @@
 <div class="page-head batch-record-toolbar">
   <div>
-    <h1>Batch Record</h1>
+    <h1>Bill Record</h1>
   </div>
   <div class="form-actions">
     <a class="secondary button" href="/inventory">Back</a>
-    <button class="primary" type="button" id="print_batch_record">Print / Save PDF</button>
+    <button class="primary" type="button" id="print_bill_record">Print / Save PDF</button>
   </div>
 </div>
 <section class="card batch-record">
   <header class="batch-record-header">
     <div>
       <div class="batch-record-company print-only">AVITECH NUTRITION PVT. LTD.</div>
-      <div class="eyebrow print-only">BATCH RECORD</div>
-      <h2>Batch : <%= record.batch_number %></h2>
-      <p class="print-only"><%= record.lines.length %> chemical stock lines</p>
+      <div class="eyebrow print-only">BILL RECORD</div>
+      <h2>Bill : <%= record.bill_number %></h2>
+      <p class="print-only"><%= record.lines.length %> chemical receipt lines</p>
     </div>
     <div class="batch-record-reference print-only">
-      <span>Vendor bills represented</span>
-      <strong><%= [...new Set(record.lines.map(line=>line.vendor_bill_no).filter(Boolean))].join(', ') || 'Not recorded' %></strong>
+      <span>Vendor</span>
+      <strong><%= [...new Set(record.lines.map(line=>line.vendor_name).filter(Boolean))].join(', ') || 'Not recorded' %></strong>
     </div>
   </header>
 
-  <h3 class="print-only">All items in this batch</h3>
+  <h3 class="print-only">All chemical receipts on this bill</h3>
   <div class="batch-record-table-scroll">
     <table class="batch-record-lines">
       <thead>
         <tr>
           <th>Chemical</th>
+          <th>Batch number</th>
           <th>Vendor</th>
-          <th>Bill number</th>
           <th>Received</th>
           <th>Received by</th>
           <th>Grade</th>
@@ -43,8 +43,8 @@
         <% record.lines.forEach(line=>{ %>
           <tr>
             <td><strong><%= line.name %></strong></td>
+            <td><%= line.batch_number || '—' %></td>
             <td><%= line.vendor_name || '—' %></td>
-            <td><%= line.vendor_bill_no || 'Not recorded' %></td>
             <td><%= line.received_date || '—' %></td>
             <td><%= line.received_by || '—' %></td>
             <td><%= line.make_grade || '—' %></td>
@@ -61,7 +61,7 @@
 
   <footer class="batch-record-footer print-only">
     <p><strong>Prepared by:</strong> <%= preparedBy %><br>For AVITECH NUTRITION PVT. LTD.</p>
-    <p>This record lists the items and quantities in the batch.</p>
+    <p>This record lists the chemicals, batch numbers and quantities on this bill.</p>
   </footer>
   <div class="batch-record-signatures print-only">
     <div><span>Authorized company representative</span><span>Name / signature / date</span></div>
@@ -69,5 +69,5 @@
   </div>
 </section>
 <script>
-  document.getElementById('print_batch_record').addEventListener('click', () => window.print());
+  document.getElementById('print_bill_record').addEventListener('click', () => window.print());
 </script>

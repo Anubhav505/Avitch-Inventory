@@ -82,13 +82,13 @@ The issue tracking keeps the operational information from the issue register:
 
 - Record chemicals as **Liquid** or **Powder** and track each batch and container size as its own stock line.
 - Liquid containers use ml or L; powder containers use g or kg. Stock and issue quantities are whole bottles/containers, with the equivalent volume or weight shown alongside.
-- Batch number, expiry date, manufacturer and storage location are recorded. When adding another stock line, select a saved batch to reuse its name, batch number, manufacturer and expiry date without retyping them.
+- Bill number, batch number, expiry date, manufacturer and storage location are recorded. One bill number can cover multiple chemicals, each with its own batch number. When adding another stock line, select a saved batch to reuse its name, batch number, manufacturer and expiry date without retyping them.
 - Add the received quantity in one entry or add more to the same batch/container line at the same location later. A different container size or location uses another line with the same batch.
 - After any stock from a chemical line is issued, its batch, expiry and package-size details are locked to preserve traceability.
 - Issuing containers automatically deducts them from the balance. Each issue records who issued it, who received it, when, its batch/expiry/package details and the balance afterwards.
 - Chemicals are consumables: consumption can be recorded against each employee issue, but chemical returns are not permitted.
 - Expiry dates and batches are visible in inventory and issue records for traceability.
-- Inventory provides one printable batch record per batch number, branded for AVITECH NUTRITION PVT. LTD. and listing all chemical stock lines with that batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
+- Inventory provides one printable bill record per bill number, branded for AVITECH NUTRITION PVT. LTD. and listing every chemical receipt on that bill, including each chemical's batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
 
 ## Setup
 

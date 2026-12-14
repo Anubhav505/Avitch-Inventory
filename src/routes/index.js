@@ -225,12 +225,12 @@ router.get('/inventory', requireAuth, requirePermission('INVENTORY_VIEW'), async
   }
 });
 
-router.get('/inventory/batches', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
+router.get('/inventory/bills', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
   try {
     const query = String(req.query.q || '').trim();
-    res.render('inventory/batches', {
-      title: 'Batch records',
-      batches: await inventory.batchRecords(query),
+    res.render('inventory/bills', {
+      title: 'Bill records',
+      bills: await inventory.billRecords(query),
       query
     });
   } catch (error) {
@@ -238,19 +238,19 @@ router.get('/inventory/batches', requireAuth, requirePermission('INVENTORY_VIEW'
   }
 });
 
-router.get('/inventory/batches/record', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
+router.get('/inventory/bills/record', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
   try {
-    const record = await inventory.batchRecord(
-      req.query.batch_number
+    const record = await inventory.billRecord(
+      req.query.bill_number
     );
     if (!record) return res.status(404).render('errors/404', { title: 'Not found' });
-    res.render('inventory/batch-record', {
-      title: `Batch ${record.batch_number} record`,
+    res.render('inventory/bill-record', {
+      title: `Bill ${record.bill_number} record`,
       record,
       preparedBy: req.session.user.name
     });
   } catch (error) {
-    if (error.message === 'INVALID_BATCH') {
+    if (error.message === 'INVALID_BILL') {
       return res.status(404).render('errors/404', { title: 'Not found' });
     }
     if (error.message === 'FORBIDDEN') {
@@ -258,6 +258,14 @@ router.get('/inventory/batches/record', requireAuth, requirePermission('INVENTOR
     }
     next(error);
   }
+});
+
+router.get('/inventory/batches', requireAuth, requirePermission('INVENTORY_VIEW'), (req, res) => {
+  res.redirect(301, `/inventory/bills${req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''}`);
+});
+
+router.get('/inventory/batches/record', requireAuth, requirePermission('INVENTORY_VIEW'), (req, res) => {
+  res.redirect(301, '/inventory/bills');
 });
 
 router.get('/inventory/chemicals/:id/batches', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
@@ -352,6 +360,10 @@ router.post('/inventory/new', requireAuth, requirePermission('INVENTORY_CREATE')
     }
     if (error.message === 'INVALID_CHEMICAL') {
       setFlash(req, 'Enter a batch number, expiry date, valid container capacity and matching unit.', 'error');
+      return redirectWithInventoryDraft(req, res);
+    }
+    if (error.message === 'INVALID_BILL_NUMBER') {
+      setFlash(req, 'Enter a bill number of 100 characters or fewer.', 'error');
       return redirectWithInventoryDraft(req, res);
     }
     if (error.message === 'BATCH_DETAILS_MISMATCH') {

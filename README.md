@@ -9,11 +9,11 @@ is no department tracking or department-based scoping.
 
 ### Administrator
 - Manage users and review the Activity & History page for inventory, administrative, and system events.
-- View inventory, edit and retire items, and return assigned equipment.
+- View inventory, edit and retire items.
 - Create, edit and permanently delete user accounts. Assignment, transaction and audit history is retained when a user is deleted.
 
 ### Inventory User
-- Can view, add, edit and retire inventory, issue stock to employees, record consumable consumption, and return assigned equipment according to assigned permissions.
+- Can view, add, edit and retire inventory and assign stock to employees according to assigned permissions.
 - New accounts are always created as Inventory Users; only an existing administrator account can retain the Administrator role.
 
 Employee recipients are separate non-login records, not application accounts. There is no Employee, Inventory Manager or Department Head application role.
@@ -26,7 +26,7 @@ administrator checks, or security middleware.
 
 The application also uses:
 - MySQL parameterized queries.
-- MySQL transactions for assignment, consumption, returns, adjustments, and disposal.
+- MySQL transactions for assignments, stock adjustments, and disposal.
 - HTTP-only, SameSite session cookies.
 - CSRF protection.
 - Helmet security headers.
@@ -37,15 +37,15 @@ The application also uses:
 
 ## Inventory model
 
-`ASSET` is intended for returnable equipment such as test tubes, thermometers,
-monitors and other reusable items. Full or partial returns increase available
-central stock and reduce the employee's outstanding balance.
+Assignments record the employee, item, issue quantity, issuer and date as
+history. The system deducts the issue quantity from available stock but does
+not track an employee's remaining quantity or record later consumption or
+returns.
 
-`CONSUMABLE` is intended for quantity-based stock such as chemicals, gloves,
-masks and stationery. Assignment deducts central stock. Recording consumption
-reduces only the employee's current balance; it never deducts central stock a
-second time. Units include Piece, Bottle, Box, Pair, Pack, Kg, Gram, Liter, ml,
-Kit and Set.
+`ASSET` is intended for equipment such as test tubes, thermometers, monitors
+and other reusable items. `CONSUMABLE` is intended for quantity-based stock
+such as chemicals, gloves, masks and stationery. Units include Piece, Bottle,
+Box, Pair, Pack, Kg, Gram, Liter, ml, Kit and Set.
 Countable units such as pieces, bottles, boxes, pairs, kits and sets must use
 whole quantities; measured units can use fractional quantities.
 
@@ -66,7 +66,7 @@ The lab workflow follows a vendor receiving register and a stock issue register.
 - Received by
 - Mfg.
 
-The issue tracking keeps the operational information from the issue register:
+The assignment history keeps the issue information:
 
 - Chemical code
 - Expiry date on issuing
@@ -76,7 +76,6 @@ The issue tracking keeps the operational information from the issue register:
 - Batch no.
 - Issued date
 - Expiry date after receiving
-- Balance left after issuing
 
 ### Laboratory chemicals
 
@@ -85,8 +84,7 @@ The issue tracking keeps the operational information from the issue register:
 - Bill number, batch number, expiry date, manufacturer and storage location are recorded. One bill number can cover multiple chemicals, each with its own batch number. When adding another stock line, select a saved batch to reuse its name, batch number, manufacturer and expiry date without retyping them.
 - Add the received quantity in one entry or add more to the same batch/container line at the same location later. A different container size or location uses another line with the same batch.
 - After any stock from a chemical line is issued, its batch, expiry and package-size details are locked to preserve traceability.
-- Issuing containers automatically deducts them from the balance. Each issue records who issued it, who received it, when, its batch/expiry/package details and the balance afterwards.
-- Chemicals are consumables: consumption can be recorded against each employee issue, but chemical returns are not permitted.
+- Issuing containers automatically deducts them from available stock. Each assignment records who issued it, who received it, when, and its batch/expiry/package details. Employee quantities are not tracked after assignment.
 - Expiry dates and batches are visible in inventory and issue records for traceability.
 - Inventory provides one printable bill record per bill number, branded for AVITECH NUTRITION PVT. LTD. and listing every chemical receipt on that bill, including each chemical's batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
 

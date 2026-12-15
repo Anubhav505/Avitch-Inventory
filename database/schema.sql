@@ -307,8 +307,6 @@ INSERT INTO permissions(code,name,description) VALUES
 ('INVENTORY_UPDATE','Update inventory','Edit inventory records'),
 ('INVENTORY_DELETE','Retire inventory','Retire inventory without destroying history'),
 ('ASSIGNMENT_CREATE','Assign inventory','Issue inventory to employees'),
-('ASSIGNMENT_RETURN','Return inventory','Return assigned equipment to available stock'),
-('ASSIGNMENT_CONSUME','Record consumption','Record consumables issued to employees as consumed'),
 ('USERS_VIEW','View users','Administrator-only user administration'),
 ('USERS_MANAGE','Manage users','Administrator-only user management'),
 ('ROLES_MANAGE','Manage roles','Administrator-only role/permission management'),
@@ -324,5 +322,5 @@ WHERE r.name='Administrator';
 
 INSERT INTO role_permissions(role_id,permission_id)
 SELECT r.id,p.id FROM roles r JOIN permissions p
-ON p.code IN ('DASHBOARD_VIEW','INVENTORY_VIEW','INVENTORY_CREATE','INVENTORY_UPDATE','INVENTORY_DELETE','ASSIGNMENT_CREATE','ASSIGNMENT_RETURN','ASSIGNMENT_CONSUME')
+ON p.code IN ('DASHBOARD_VIEW','INVENTORY_VIEW','INVENTORY_CREATE','INVENTORY_UPDATE','INVENTORY_DELETE','ASSIGNMENT_CREATE')
 WHERE r.name='Inventory User';

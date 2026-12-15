@@ -3,18 +3,6 @@ const db = require('../config/db');
 const EXPIRY_WARNING_DAYS = 30;
 const RECENT_ACTIVITY_LIMIT = 12;
 
-const assignmentBalances = `
-  SELECT assignment_id,
-         SUM(CASE
-           WHEN action='ASSIGN' THEN quantity
-           WHEN action IN ('CONSUME','RETURN') THEN -quantity
-           ELSE 0
-         END) AS balance
-  FROM inventory_transactions
-  WHERE assignment_id IS NOT NULL
-  GROUP BY assignment_id
-`;
-
 async function dashboard() {
   const [[summary]] = await db.query(`
     SELECT COUNT(DISTINCT product_id) AS total
@@ -54,66 +42,7 @@ async function dashboard() {
            COUNT(DISTINCT i.product_id) AS products
     FROM inventory_assignments a
     JOIN inventory_items i ON i.id=a.inventory_id
-    JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
-    WHERE b.balance>0 AND a.employee_id IS NOT NULL
-  `);
-
-  const [assignedCategoryTotals] = await db.query(`
-    SELECT CASE
-             WHEN i.chemical_id IS NOT NULL THEN 'chemicals'
-             WHEN i.glassware_master_id IS NOT NULL THEN 'glassware'
-             WHEN i.equipment_master_id IS NOT NULL THEN 'equipment'
-           END AS category,
-           COALESCE(SUM(CASE
-             WHEN i.chemical_id IS NOT NULL
-               THEN b.balance/NULLIF(COALESCE(a.container_capacity,i.container_capacity),0)
-             ELSE b.balance
-           END),0) AS quantity
-    FROM inventory_assignments a
-    JOIN inventory_items i ON i.id=a.inventory_id
-    JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
-    WHERE b.balance>0
-      AND (i.chemical_id IS NOT NULL OR i.glassware_master_id IS NOT NULL
-           OR i.equipment_master_id IS NOT NULL)
-    GROUP BY CASE
-               WHEN i.chemical_id IS NOT NULL THEN 'chemicals'
-               WHEN i.glassware_master_id IS NOT NULL THEN 'glassware'
-               WHEN i.equipment_master_id IS NOT NULL THEN 'equipment'
-             END
-  `);
-  const assignedByCategory = { chemicals: 0, glassware: 0, equipment: 0 };
-  for (const total of assignedCategoryTotals) {
-    assignedByCategory[total.category] = Number(total.quantity);
-  }
-
-  const [employeeBalances] = await db.query(`
-    SELECT a.employee_id,e.employee_code,
-           COALESCE(e.name,u.name,'Deleted employee') AS employee_name,
-           i.id AS inventory_id,i.product_id,i.name AS item_name,
-           CASE
-             WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
-               THEN COALESCE(NULLIF(i.packaging_type,''),'packages')
-             ELSE a.unit
-           END AS unit,
-           SUM(CASE
-             WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
-               THEN b.balance/NULLIF(COALESCE(a.container_capacity,i.container_capacity),0)
-             ELSE b.balance
-           END) AS quantity
-    FROM inventory_assignments a
-    JOIN inventory_items i ON i.id=a.inventory_id
-    JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
-    LEFT JOIN employees e ON e.id=a.employee_id
-    LEFT JOIN users u ON u.id=a.user_id
-    WHERE b.balance>0
-    GROUP BY a.employee_id,e.employee_code,e.name,u.name,i.id,i.product_id,
-             i.name,CASE
-               WHEN i.chemical_id IS NOT NULL OR a.chemical_form IS NOT NULL
-                 THEN COALESCE(NULLIF(i.packaging_type,''),'packages')
-               ELSE a.unit
-             END
-    ORDER BY employee_name,i.name
-    LIMIT 100
+    WHERE a.employee_id IS NOT NULL
   `);
 
   const [lowStockProducts] = await db.query(`
@@ -136,20 +65,12 @@ async function dashboard() {
     SELECT i.id,i.product_id,i.name,i.batch_number,i.unit,
            i.quantity AS central_quantity,i.status,i.location,
            DATE_FORMAT(i.expiry_date,'%Y-%m-%d') AS expiry_date,
-           DATEDIFF(i.expiry_date,CURDATE()) AS days_to_expiry,
-           COALESCE(a.assigned_quantity,0) AS assigned_quantity
+           DATEDIFF(i.expiry_date,CURDATE()) AS days_to_expiry
     FROM inventory_items i
-    LEFT JOIN (
-      SELECT a.inventory_id,SUM(b.balance) AS assigned_quantity
-      FROM inventory_assignments a
-      JOIN (${assignmentBalances}) b ON b.assignment_id=a.id
-      WHERE b.balance>0
-      GROUP BY a.inventory_id
-    ) a ON a.inventory_id=i.id
     WHERE i.expiry_date IS NOT NULL
       AND i.expiry_date<=DATE_ADD(CURDATE(),INTERVAL ${EXPIRY_WARNING_DAYS} DAY)
       AND i.status<>'RETIRED'
-      AND (i.quantity>0 OR COALESCE(a.assigned_quantity,0)>0)
+      AND (i.quantity>0 OR i.status='ASSIGNED')
     ORDER BY i.expiry_date ASC,i.name ASC,i.batch_number ASC
   `);
 
@@ -171,8 +92,6 @@ async function dashboard() {
     summary,
     availableByCategory,
     assignmentSummary,
-    assignedByCategory,
-    employeeBalances,
     lowStockProducts,
     expiringBatches,
     recentActivity,

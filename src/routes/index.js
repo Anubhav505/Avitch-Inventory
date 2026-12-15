@@ -268,9 +268,9 @@ router.get('/inventory/batches/record', requireAuth, requirePermission('INVENTOR
   res.redirect(301, '/inventory/bills');
 });
 
-router.get('/inventory/chemicals/:id/batches', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
+router.get('/inventory/chemicals/:id/bills', requireAuth, requirePermission('INVENTORY_VIEW'), async (req, res, next) => {
   try {
-    res.json(await inventory.chemicalBatches(req.params.id));
+    res.json(await inventory.chemicalBills(req.params.id));
   } catch (error) {
     if (error.message === 'NOT_FOUND') {
       return res.status(404).json({ error: 'Chemical not found.' });
@@ -414,9 +414,7 @@ router.get('/history', requireAuth, requireAdmin, requirePermission('AUDIT_VIEW'
 router.get('/assignments', requireAuth, async (req, res, next) => {
   try {
     if (!['Administrator', 'Inventory User'].includes(req.session.user.role_name) ||
-        (!req.session.user.permissions.includes('ASSIGNMENT_CREATE') &&
-         !req.session.user.permissions.includes('ASSIGNMENT_RETURN') &&
-         !req.session.user.permissions.includes('ASSIGNMENT_CONSUME'))) {
+        !req.session.user.permissions.includes('ASSIGNMENT_CREATE')) {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
     res.render('assignments/index', {
@@ -556,13 +554,16 @@ router.get('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREATE
 router.post('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREATE'), async (req, res, next) => {
   try {
     await inventory.assign(req.body.inventory_id, req.body.employee_id, req.body.quantity, req.body.remarks, req.session.user);
-    setFlash(req, 'Inventory assigned successfully.');
-    res.redirect('/assignments');
+    setFlash(req, 'Item assigned successfully.');
+    req.session.save(saveError => {
+      if (saveError) return next(saveError);
+      res.redirect('/assignments');
+    });
   } catch (error) {
     const messages = {
       FORBIDDEN: 'You cannot access this inventory.',
       INVALID_EMPLOYEE: 'Selected employee is not active.',
-      INSUFFICIENT: 'Not enough available quantity.',
+      INSUFFICIENT: 'Not enough available stock.',
       NOT_FOUND: 'Inventory item not found.',
       INVALID_QUANTITY: 'Enter a valid quantity. Chemical packages and count-based stock must be whole numbers.',
       INVALID_REMARKS: 'Remarks must be 500 characters or fewer.'
@@ -570,50 +571,6 @@ router.post('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREAT
     if (messages[error.message]) {
       setFlash(req, messages[error.message], 'error');
       return res.redirect('/assignments/new');
-    }
-    next(error);
-  }
-});
-
-router.post('/assignments/:id/consume', requireAuth, requirePermission('ASSIGNMENT_CONSUME'), async (req, res, next) => {
-  try {
-    await inventory.consumeAssignment(req.params.id, req.body.quantity, req.body.note, req.session.user);
-    setFlash(req, 'Consumption recorded.');
-    res.redirect('/assignments');
-  } catch (error) {
-    const messages = {
-      INVALID_CONSUMPTION: 'Consumption cannot exceed the employee’s remaining balance.',
-      INVALID_QUANTITY: 'Enter a valid quantity. Count-based stock must use whole numbers.',
-      INVALID_REMARKS: 'Remarks must be 500 characters or fewer.',
-      NOT_CONSUMABLE: 'Only consumables can be recorded as consumed.',
-      NOT_FOUND: 'Assignment not found.'
-    };
-    if (messages[error.message]) {
-      setFlash(req, messages[error.message], 'error');
-      return res.redirect('/assignments');
-    }
-    next(error);
-  }
-});
-
-router.post('/assignments/:id/return', requireAuth, requirePermission('ASSIGNMENT_RETURN'), async (req, res, next) => {
-  try {
-    await inventory.returnAssignment(req.params.id, req.body.quantity, req.body.note, req.session.user);
-    setFlash(req, 'Return recorded.');
-    res.redirect('/assignments');
-  } catch (error) {
-    const messages = {
-      FORBIDDEN: 'You cannot access this assignment.',
-      INVALID_RETURN: 'Return quantity is invalid.',
-      INVALID_QUANTITY: 'Enter a valid quantity. Count-based stock must use whole numbers.',
-      STOCK_LIMIT: 'The return would exceed the maximum supported central stock quantity.',
-      NOT_RETURNABLE: 'Only assigned equipment/assets can be returned.',
-      INVALID_REMARKS: 'Remarks must be 500 characters or fewer.',
-      NOT_FOUND: 'Assignment is no longer active.'
-    };
-    if (messages[error.message]) {
-      setFlash(req, messages[error.message], 'error');
-      return res.redirect('/assignments');
     }
     next(error);
   }

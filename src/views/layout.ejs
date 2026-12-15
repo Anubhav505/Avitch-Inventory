@@ -8,7 +8,7 @@
     <script src="/theme.js?v=1"></script>
     <!-- Application stylesheets -->
     <link rel="stylesheet" href="/styles.css?v=19">
-    <link rel="stylesheet" href="/inventory.css?v=58">
+    <link rel="stylesheet" href="/inventory.css?v=61">
     <link rel="stylesheet" href="/masters.css?v=2">
     <link rel="stylesheet" href="/theme.css?v=10">
 </head>
@@ -26,7 +26,10 @@
 
         <!-- Display flash messages except on user management pages -->
         <% if (flash && !flash.toast && !path.startsWith('/users')) { %>
-            <div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.msg %></div>
+            <div class="flash <%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>">
+                <span class="flash-message"><%= flash.msg %></span>
+                <button class="flash-dismiss" type="button" aria-label="Dismiss message" data-dismiss-flash>&times;</button>
+            </div>
         <% } %>
 
         <!-- Render the current page content -->
@@ -36,5 +39,10 @@
     <% if (user) { %>
         </div>
     <% } %>
+    <script>
+        document.querySelectorAll('[data-dismiss-flash]').forEach(button => {
+            button.addEventListener('click', () => button.closest('.flash').remove());
+        });
+    </script>
 </body>
 </html>

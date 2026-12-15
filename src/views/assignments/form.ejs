@@ -92,11 +92,11 @@
         </div>
       </div>
     </div>
-    <label id="quantity_label">Quantity *
+    <label id="quantity_label">Quantity to issue *
       <input id="quantity" type="number" step="0.001" min="0.001" name="quantity" value="1" required>
     </label>
     <label>Remarks<textarea name="remarks" maxlength="500" rows="2"></textarea></label>
-    <button class="primary" type="submit">Confirm issue</button>
+    <button class="primary" type="submit">Confirm assignment</button>
   </form>
 </section>
 <script>
@@ -138,7 +138,7 @@
     quantityInput.min = '0.001';
     quantityInput.step = '0.001';
     quantityInput.value = '1';
-    quantityLabel.firstChild.textContent = 'Quantity *';
+    quantityLabel.firstChild.textContent = 'Quantity to issue *';
   }
 
   function filterOptions() {
@@ -195,7 +195,7 @@
     quantityInput.min = isChemical || wholeQuantity ? '1' : '0.001';
     quantityInput.step = isChemical || wholeQuantity ? '1' : '0.001';
     quantityInput.value = '1';
-    quantityLabel.firstChild.textContent = isChemical ? 'Packages to issue *' : 'Quantity *';
+    quantityLabel.firstChild.textContent = isChemical ? 'Packages to issue *' : 'Quantity to issue *';
     if (isChemical) {
       selectionDetails.textContent = `Available: ${balance.toLocaleString()} packages · ${option.dataset.capacity} ${option.dataset.capacityUnit} each · batch ${option.dataset.batch || '—'}.`;
     } else {

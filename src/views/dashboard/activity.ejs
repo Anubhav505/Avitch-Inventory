@@ -39,36 +39,50 @@ function pageUrl(page) {
   params.set('page', page);
   return `/activity-history?${params.toString()}`;
 }
+function viewUrl(view) {
+  const params = new URLSearchParams({ view });
+  if (filters.inventory_id !== '') params.set('inventory_id', filters.inventory_id);
+  return `/activity-history?${params.toString()}`;
+}
 function displayTime(value) {
   return String(value || '').replace('T', ' ').replace(/\.\d+Z?$/, '');
 }
 %>
+<% const categories = filters.view === 'audit'
+  ? ['Inventory', 'Administrative', 'System']
+  : ['Inventory']; %>
 <div class="page-head activity-page-head">
   <div>
     <h1>Activity &amp; History</h1>
   </div>
 </div>
 
+<nav class="activity-tabs" aria-label="Activity record type">
+  <a href="<%= viewUrl('history') %>" <%= filters.view==='history'?'aria-current="page"':'' %>>History</a>
+  <a href="<%= viewUrl('audit') %>" <%= filters.view==='audit'?'aria-current="page"':'' %>>Audit</a>
+</nav>
+
 <% if(errors.length){ %>
   <div class="flash error activity-errors"><%= errors.join(' ') %></div>
 <% } %>
 
 <% if(filters.inventory_id!==''){ %>
-  <p class="muted">Showing activity for inventory record #<%= filters.inventory_id %>.</p>
+  <p class="muted">Showing <%= filters.view==='audit'?'audit':'history' %> for inventory record #<%= filters.inventory_id %>.</p>
 <% } %>
 
 <form class="card activity-filter-card" method="get" action="/activity-history">
+  <input type="hidden" name="view" value="<%= filters.view %>">
   <% if(filters.inventory_id!==''){ %>
     <input type="hidden" name="inventory_id" value="<%= filters.inventory_id %>">
   <% } %>
   <div class="activity-search-row">
-    <label class="activity-search-field">Search activities
+    <label class="activity-search-field">Search <%= filters.view==='audit'?'audit records':'history' %>
       <input type="search" name="q" value="<%= filters.q %>" placeholder="Item, batch, vendor, PO, activity, or person">
     </label>
     <label>Category
       <select name="category">
         <option value="">All activities</option>
-        <% ['Inventory','Administrative','System'].forEach(category=>{ %>
+        <% categories.forEach(category=>{ %>
           <option value="<%= category %>" <%= filters.category===category?'selected':'' %>><%= category %></option>
         <% }) %>
       </select>
@@ -99,7 +113,7 @@ function displayTime(value) {
     </label>
     <div class="activity-filter-actions">
       <button class="primary" type="submit">Apply filters</button>
-      <a class="secondary button" href="/activity-history">Clear filters</a>
+      <a class="secondary button" href="<%= viewUrl(filters.view) %>">Clear filters</a>
     </div>
   </div>
 </form>
@@ -107,8 +121,8 @@ function displayTime(value) {
 <section class="card activity-table-card">
   <div class="activity-table-heading">
     <div>
-      <h2>Activity records</h2>
-      <p class="muted"><%= total.toLocaleString() %> matching activities</p>
+      <h2><%= filters.view==='audit'?'Audit records':'History records' %></h2>
+      <p class="muted"><%= total.toLocaleString() %> matching <%= filters.view==='audit'?'audit records':'history records' %></p>
     </div>
     <% if(pageCount>1){ %>
       <span class="activity-page-count">Page <%= filters.page %> of <%= pageCount %></span>
@@ -122,7 +136,7 @@ function displayTime(value) {
       </tr></thead>
       <tbody>
       <% if(!rows.length){ %>
-        <tr><td colspan="8" class="empty activity-empty"><strong>No activities found</strong><span>Try adjusting your search or filters.</span></td></tr>
+        <tr><td colspan="8" class="empty activity-empty"><strong>No <%= filters.view==='audit'?'audit':'history' %> records found</strong><span>Try adjusting your search or filters.</span></td></tr>
       <% } %>
       <% rows.forEach(row=>{ const details=safeDetails(row.details); %>
         <tr>

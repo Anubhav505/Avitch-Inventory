@@ -48,8 +48,8 @@
                 <% if(i.chemical_form){ %>
                   <div class="chemical-summary">
                     <span><%= i.chemical_form.toLowerCase() %></span>
-                    <button type="button" class="chemical-batches-trigger" data-chemical-id="<%= i.chemical_id %>" data-chemical-name="<%= i.name %>">
-                      View <%= i.batch_count %> batch<%= Number(i.batch_count)===1?'':'es' %>
+                    <button type="button" class="chemical-bills-trigger" data-chemical-id="<%= i.chemical_id %>" data-chemical-name="<%= i.name %>">
+                      View <%= i.bill_count %> bill record<%= Number(i.bill_count)===1?'':'s' %>
                     </button>
                   </div>
                 <% } %>
@@ -62,15 +62,15 @@
           <td data-label="Stock balance">
             <% if(i.chemical_form&&i.package_breakdown&&i.package_breakdown.length){ %>
               <strong><%= i.package_type_summary.map(pack=>`${Number(pack.package_count).toLocaleString()} ${Number(pack.package_count)===1?pack.packaging_singular_label:pack.packaging_label}`).join(' · ') %></strong>
-              <small><%= i.has_uniform_package_size?`${Number(i.common_package_capacity).toLocaleString()} ${i.common_package_unit} each`:'view batches for details' %></small>
+              <small><%= i.has_uniform_package_size?`${Number(i.common_package_capacity).toLocaleString()} ${i.common_package_unit} each`:'view bill records for details' %></small>
               <% if(i.stock_unit_warning){ %>
-                <small class="danger">Total incomplete · check batch unit</small>
+                <small class="danger">Total incomplete · check measurement units</small>
               <% }else{ %>
                 <small><%= Number(i.total_stock_quantity).toLocaleString() %> <%= i.total_stock_unit %> total</small>
               <% } %>
             <% }else if(i.chemical_form&&i.stock_unit_warning){ %>
               <strong class="danger">Unit data issue</strong>
-              <small>Check this batch's measurement unit</small>
+              <small>Check the recorded measurement unit</small>
             <% }else{ %>
               <strong><%= i.quantity %> <%= i.unit %></strong>
             <% } %>
@@ -83,40 +83,32 @@
     </tbody>
   </table>
 </section>
-<dialog class="chemical-batches-dialog" id="chemical_batches_dialog" aria-labelledby="chemical_batches_title">
-  <div class="chemical-batches-panel">
-    <header class="chemical-batches-header">
-      <div class="chemical-batches-header-row">
-        <div><div class="eyebrow">CHEMICAL INVENTORY</div><h2 id="chemical_batches_title">Batches</h2></div>
-        <button type="button" class="secondary chemical-batches-close" aria-label="Close batch details">Close</button>
+<dialog class="chemical-bills-dialog" id="chemical_bills_dialog" aria-labelledby="chemical_bills_title">
+  <div class="chemical-bills-panel">
+    <header class="chemical-bills-header">
+      <div class="chemical-bills-header-row">
+        <div><div class="eyebrow">CHEMICAL INVENTORY</div><h2 id="chemical_bills_title">Bill records</h2></div>
+        <button type="button" class="secondary chemical-bills-close" aria-label="Close bill records">Close</button>
       </div>
-      <div class="chemical-batches-search" id="chemical_batches_search_wrap" hidden>
-        <input type="search" id="chemical_batches_search" aria-label="Search batch details" placeholder="Search batches, expiry, vendor..." autocomplete="off">
+      <div class="chemical-bills-search" id="chemical_bills_search_wrap" hidden>
+        <input type="search" id="chemical_bills_search" aria-label="Search bill records" placeholder="Search bill numbers, dates..." autocomplete="off">
       </div>
     </header>
-    <div id="chemical_batches_content" class="chemical-batches-content" aria-live="polite">
-      <p class="muted">Select a chemical to view its batches.</p>
+    <div id="chemical_bills_content" class="chemical-bills-content" aria-live="polite">
+      <p class="muted">Select a chemical to view its bill records.</p>
     </div>
   </div>
 </dialog>
 <script>
-  const batchesDialog = document.getElementById('chemical_batches_dialog');
-  const batchesTitle = document.getElementById('chemical_batches_title');
-  const batchesContent = document.getElementById('chemical_batches_content');
-  const batchesSearchWrap = document.getElementById('chemical_batches_search_wrap');
-  const batchesSearch = document.getElementById('chemical_batches_search');
-  let batchList = null;
-  let noBatchMatches = null;
+  const billsDialog = document.getElementById('chemical_bills_dialog');
+  const billsTitle = document.getElementById('chemical_bills_title');
+  const billsContent = document.getElementById('chemical_bills_content');
+  const billsSearchWrap = document.getElementById('chemical_bills_search_wrap');
+  const billsSearch = document.getElementById('chemical_bills_search');
+  let billList = null;
+  let noBillMatches = null;
 
-  function formatBatchNumber(value) {
-    if (value === null || value === undefined || value === '') return '—';
-    const number = Number(value);
-    return Number.isFinite(number)
-      ? number.toLocaleString(undefined, { maximumFractionDigits: 3 })
-      : String(value);
-  }
-
-  function formatBatchDate(value) {
+  function formatBillDate(value) {
     if (!value) return '—';
     const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!match) return String(value);
@@ -130,41 +122,7 @@
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
   }
 
-  function getExpiryStatus(value) {
-    const match = value && String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const expiryTime = Date.UTC(year, month - 1, day);
-    const expiryDate = new Date(expiryTime);
-    if (
-      expiryDate.getUTCFullYear() !== year ||
-      expiryDate.getUTCMonth() !== month - 1 ||
-      expiryDate.getUTCDate() !== day
-    ) return null;
-
-    const today = new Date();
-    const todayTime = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-    const daysUntilExpiry = Math.floor((expiryTime - todayTime) / 86400000);
-    if (daysUntilExpiry < 0) return { label: 'Expired', className: 'is-expired' };
-    if (daysUntilExpiry <= 30) return { label: 'Expiring Soon', className: 'is-expiring' };
-    return { label: 'Active', className: 'is-active' };
-  }
-
-  function formatPackaging(count, type, capacity, unit) {
-    const packageCount = formatBatchNumber(count);
-    const packageType = String(type || 'Packages').trim();
-    const packageLabel = Number(count) === 1
-      ? packageType.replace(/s$/i, '')
-      : (/s$/i.test(packageType) ? packageType : `${packageType}s`);
-    const size = capacity === null || capacity === undefined || capacity === ''
-      ? '—'
-      : formatBatchNumber(capacity);
-    return `${packageCount} ${packageLabel} × ${size}${unit ? ` ${unit}` : ''}`;
-  }
-
-  function appendBatchField(list, label, value) {
+  function appendBillField(list, label, value) {
     const row = document.createElement('div');
     const term = document.createElement('dt');
     const description = document.createElement('dd');
@@ -174,165 +132,97 @@
     list.append(row);
   }
 
-  function appendBatchStat(container, label, value, className) {
-    const stat = document.createElement('div');
-    stat.className = `chemical-batch-stat ${className}`;
-    const caption = document.createElement('span');
-    const amount = document.createElement('strong');
-    caption.textContent = label;
-    amount.textContent = value;
-    stat.append(caption, amount);
-    container.append(stat);
-  }
-
-  function renderChemicalBatches(data) {
-    batchesContent.replaceChildren();
-    batchesSearchWrap.hidden = true;
-    batchesSearch.value = '';
-    batchList = null;
-    noBatchMatches = null;
-    if (!data.batches.length) {
+  function renderChemicalBills(data) {
+    billsContent.replaceChildren();
+    billsSearchWrap.hidden = true;
+    billsSearch.value = '';
+    billList = null;
+    noBillMatches = null;
+    if (!data.bills.length) {
       const empty = document.createElement('p');
       empty.className = 'muted';
-      empty.textContent = 'No batches recorded for this chemical.';
-      batchesContent.append(empty);
+      empty.textContent = 'No bill records found for this chemical.';
+      billsContent.append(empty);
       return;
     }
-    batchList = document.createElement('div');
-    batchList.className = 'chemical-batch-list';
-    noBatchMatches = document.createElement('p');
-    noBatchMatches.className = 'muted chemical-batches-no-results';
-    noBatchMatches.setAttribute('role', 'status');
-    noBatchMatches.textContent = 'No batches match your search.';
-    noBatchMatches.hidden = true;
-    data.batches.forEach(batch => {
+    billList = document.createElement('div');
+    billList.className = 'chemical-bill-list';
+    noBillMatches = document.createElement('p');
+    noBillMatches.className = 'muted chemical-bills-no-results';
+    noBillMatches.setAttribute('role', 'status');
+    noBillMatches.textContent = 'No bill records match your search.';
+    noBillMatches.hidden = true;
+    data.bills.forEach(bill => {
       const card = document.createElement('article');
-      card.className = 'chemical-batch-card';
+      card.className = 'chemical-bill-card';
 
-      const batchHeading = document.createElement('div');
-      batchHeading.className = 'chemical-batch-heading';
+      const billHeading = document.createElement('div');
+      billHeading.className = 'chemical-bill-heading';
       const heading = document.createElement('h3');
-      heading.textContent = batch.batch_number ? `Batch : ${batch.batch_number}` : 'Batch';
-      batchHeading.append(heading);
-
-      const expiryStatus = getExpiryStatus(batch.expiry_date);
-      if (expiryStatus) {
-        const badge = document.createElement('span');
-        badge.className = `chemical-expiry-badge ${expiryStatus.className}`;
-        badge.textContent = expiryStatus.label;
-        batchHeading.append(badge);
-      }
-      card.append(batchHeading);
-
-      const stock = document.createElement('div');
-      stock.className = 'chemical-batch-stock';
-      appendBatchStat(
-        stock,
-        'Available quantity',
-        `${formatBatchNumber(batch.quantity)} ${batch.unit || ''}`.trim(),
-        'is-available'
-      );
-      appendBatchStat(
-        stock,
-        'Assigned quantity',
-        `${formatBatchNumber(batch.assigned_quantity || 0)} ${batch.container_unit || batch.unit || ''}`.trim(),
-        'is-assigned'
-      );
-      card.append(stock);
+      heading.textContent = `Bill : ${bill.vendor_bill_no}`;
+      billHeading.append(heading);
+      card.append(billHeading);
 
       const details = document.createElement('dl');
-      details.className = 'chemical-batch-info';
-      appendBatchField(
-        details,
-        'Packaging',
-        formatPackaging(batch.package_count, batch.packaging_type, batch.container_capacity, batch.container_unit)
-      );
-      appendBatchField(details, 'Expiry date', formatBatchDate(batch.expiry_date));
-      appendBatchField(details, 'Manufacturing date', formatBatchDate(batch.manufacturer));
-      if (batch.batch_number) appendBatchField(details, 'Batch number', batch.batch_number);
+      details.className = 'chemical-bill-info';
+      appendBillField(details, 'Chemical receipt lines', bill.line_count);
+      appendBillField(details, 'First received', formatBillDate(bill.first_received_date));
       card.append(details);
 
-      const purchase = document.createElement('details');
-      purchase.className = 'chemical-purchase-details';
-      const purchaseSummary = document.createElement('summary');
-      const purchaseTitle = document.createElement('strong');
-      const receiptCount = document.createElement('span');
-      purchaseTitle.textContent = 'Purchase details';
-      receiptCount.textContent = `${batch.receipts.length} ${batch.receipts.length === 1 ? 'receipt' : 'receipts'}`;
-      purchaseSummary.append(purchaseTitle, receiptCount);
-      purchase.append(purchaseSummary);
-
-      batch.receipts.forEach((receipt, index) => {
-        const receiptSection = document.createElement('section');
-        receiptSection.className = 'chemical-receipt-entry';
-        if (batch.receipts.length > 1) {
-          const receiptHeading = document.createElement('h4');
-          receiptHeading.textContent = `Receipt ${index + 1}`;
-          receiptSection.append(receiptHeading);
-        }
-        const receiptDetails = document.createElement('dl');
-        appendBatchField(receiptDetails, 'Vendor', receipt.vendor_name);
-        appendBatchField(receiptDetails, 'Bill number', receipt.vendor_bill_no);
-        const receivedQuantity = receipt.package_count && receipt.package_capacity
-          ? formatPackaging(receipt.package_count, receipt.packaging_type, receipt.package_capacity, receipt.measurement_unit)
-          : `${formatBatchNumber(receipt.received_quantity)} ${receipt.measurement_unit || ''}`.trim();
-        appendBatchField(receiptDetails, 'Quantity received', receivedQuantity);
-        appendBatchField(receiptDetails, 'Received by', receipt.received_by);
-        appendBatchField(receiptDetails, 'Received date', formatBatchDate(receipt.receipt_date || receipt.created_at));
-        appendBatchField(receiptDetails, 'Make / grade', batch.make_grade);
-        receiptSection.append(receiptDetails);
-        purchase.append(receiptSection);
-      });
-      card.append(purchase);
+      const openRecord = document.createElement('a');
+      openRecord.className = 'primary button';
+      openRecord.href = `/inventory/bills/record?bill_number=${encodeURIComponent(bill.vendor_bill_no)}`;
+      openRecord.textContent = 'Open bill record';
+      card.append(openRecord);
       card.dataset.search = card.textContent.toLocaleLowerCase();
-      batchList.append(card);
+      billList.append(card);
     });
-    batchesSearchWrap.hidden = false;
-    batchesContent.append(batchList, noBatchMatches);
+    billsSearchWrap.hidden = false;
+    billsContent.append(billList, noBillMatches);
   }
 
-  function filterChemicalBatches() {
-    if (!batchList || !noBatchMatches) return;
-    const query = batchesSearch.value.trim().toLocaleLowerCase();
+  function filterChemicalBills() {
+    if (!billList || !noBillMatches) return;
+    const query = billsSearch.value.trim().toLocaleLowerCase();
     let visibleCount = 0;
-    batchList.querySelectorAll('.chemical-batch-card').forEach(card => {
+    billList.querySelectorAll('.chemical-bill-card').forEach(card => {
       const matches = !query || card.dataset.search.includes(query);
       card.hidden = !matches;
       if (matches) visibleCount += 1;
     });
-    noBatchMatches.hidden = visibleCount > 0;
+    noBillMatches.hidden = visibleCount > 0;
   }
 
-  batchesSearch.addEventListener('input', filterChemicalBatches);
-  document.querySelectorAll('.chemical-batches-trigger').forEach(button => {
+  billsSearch.addEventListener('input', filterChemicalBills);
+  document.querySelectorAll('.chemical-bills-trigger').forEach(button => {
     button.addEventListener('click', async () => {
-      batchesTitle.textContent = `${button.dataset.chemicalName} batches`;
-      batchesSearchWrap.hidden = true;
-      batchesSearch.value = '';
-      batchList = null;
-      noBatchMatches = null;
-      batchesContent.replaceChildren();
+      billsTitle.textContent = `${button.dataset.chemicalName} bill records`;
+      billsSearchWrap.hidden = true;
+      billsSearch.value = '';
+      billList = null;
+      noBillMatches = null;
+      billsContent.replaceChildren();
       const loading = document.createElement('p');
       loading.className = 'muted';
-      loading.textContent = 'Loading batch details…';
-      batchesContent.append(loading);
-      batchesDialog.showModal();
+      loading.textContent = 'Loading bill records…';
+      billsContent.append(loading);
+      billsDialog.showModal();
       try {
-        const response = await fetch(`/inventory/chemicals/${encodeURIComponent(button.dataset.chemicalId)}/batches`);
-        if (!response.ok) throw new Error('Batch details could not be loaded.');
-        renderChemicalBatches(await response.json());
+        const response = await fetch(`/inventory/chemicals/${encodeURIComponent(button.dataset.chemicalId)}/bills`);
+        if (!response.ok) throw new Error('Bill records could not be loaded.');
+        renderChemicalBills(await response.json());
       } catch (error) {
-        batchesContent.replaceChildren();
+        billsContent.replaceChildren();
         const message = document.createElement('p');
         message.className = 'flash error';
         message.setAttribute('role', 'alert');
-        message.textContent = error.message || 'Batch details could not be loaded.';
-        batchesContent.append(message);
+        message.textContent = error.message || 'Bill records could not be loaded.';
+        billsContent.append(message);
       }
     });
   });
-  document.querySelector('.chemical-batches-close').addEventListener('click', () => batchesDialog.close());
-  batchesDialog.addEventListener('click', event => {
-    if (event.target === batchesDialog) batchesDialog.close();
+  document.querySelector('.chemical-bills-close').addEventListener('click', () => billsDialog.close());
+  billsDialog.addEventListener('click', event => {
+    if (event.target === billsDialog) billsDialog.close();
   });
 </script>

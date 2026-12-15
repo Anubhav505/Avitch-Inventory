@@ -11,11 +11,11 @@
     <strong><%= Number(data.summary.total||0).toLocaleString() %></strong>
   </a>
   <a class="overview-stat" href="/assignments">
-    <span>Employees holding stock</span>
+    <span>Employees assigned</span>
     <strong><%= Number(data.assignmentSummary.employees||0).toLocaleString() %></strong>
   </a>
   <a class="overview-stat" href="/assignments">
-    <span>Products held</span>
+    <span>Products assigned</span>
     <strong><%= Number(data.assignmentSummary.products||0).toLocaleString() %></strong>
   </a>
   <a class="overview-stat" href="#low-stock">
@@ -50,26 +50,6 @@
     </div>
   </section>
 
-  <section class="card overview-card" id="assigned-stock">
-    <div class="overview-card-head">
-      <h2>Assigned to employees</h2>
-      <% if(user.permissions.includes('ASSIGNMENT_CREATE')||user.permissions.includes('ASSIGNMENT_RETURN')||user.permissions.includes('ASSIGNMENT_CONSUME')){ %><a href="/assignments">Assignments</a><% } %>
-    </div>
-    <div class="overview-category-list">
-      <div class="overview-category">
-        <span>Chemicals</span>
-        <strong><%= Number(data.assignedByCategory.chemicals).toLocaleString() %></strong>
-      </div>
-      <div class="overview-category">
-        <span>Glassware</span>
-        <strong><%= Number(data.assignedByCategory.glassware).toLocaleString() %></strong>
-      </div>
-      <div class="overview-category">
-        <span>Equipment &amp; instruments</span>
-        <strong><%= Number(data.assignedByCategory.equipment).toLocaleString() %></strong>
-      </div>
-    </div>
-  </section>
 </div>
 
 <div class="overview-grid overview-alert-grid">
@@ -107,7 +87,7 @@
               <strong><%= batch.name %></strong>
               <small>Batch <%= batch.batch_number||'—' %> · <%= batch.location||'No location' %></small>
             </span>
-            <span class="overview-row-value"><strong><%= batch.expiry_date %></strong><small><%= Number(batch.central_quantity).toLocaleString() %> <%= batch.unit %> central<% if(Number(batch.assigned_quantity)>0){ %> · <%= Number(batch.assigned_quantity).toLocaleString() %> held<% } %></small></span>
+            <span class="overview-row-value"><strong><%= batch.expiry_date %></strong><small><%= Number(batch.central_quantity).toLocaleString() %> <%= batch.unit %> available</small></span>
             <span class="overview-pill expiry-badge <%= severity %>"><%= label %></span>
           <% if(user.role_name==='Administrator'&&user.permissions.includes('AUDIT_VIEW')){ %></a><% } else { %></div><% } %>
         <% }) %>
@@ -117,23 +97,6 @@
 </div>
 
 <div class="overview-grid overview-detail-grid">
-  <section class="card overview-card" id="employee-balances">
-    <div class="overview-card-head">
-      <h2>Employee balances</h2>
-      <% if(user.permissions.includes('ASSIGNMENT_CREATE')||user.permissions.includes('ASSIGNMENT_RETURN')||user.permissions.includes('ASSIGNMENT_CONSUME')){ %><a href="/assignments">All assignments</a><% } %>
-    </div>
-    <% if(data.employeeBalances.length){ %>
-      <div class="overview-list">
-        <% data.employeeBalances.forEach(balance=>{ %>
-          <a class="overview-row overview-balance-row" href="/assignments?employee_id=<%= balance.employee_id %>">
-            <span class="overview-row-main"><strong><%= balance.employee_name %></strong><small><%= balance.item_name %></small></span>
-            <span class="overview-row-value"><strong><%= Number(balance.quantity).toLocaleString() %> <%= balance.unit %></strong></span>
-          </a>
-        <% }) %>
-      </div>
-    <% }else{ %><p class="overview-empty">No employee balances</p><% } %>
-  </section>
-
   <section class="card overview-card" id="recent-activity">
     <div class="overview-card-head">
       <h2>Recent activity</h2>

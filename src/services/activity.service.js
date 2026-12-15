@@ -92,9 +92,13 @@ function validDate(value) {
 }
 
 function normalizeFilters(query) {
+  const view = query.view === 'audit' ? 'audit' : 'history';
   const filters = {
+    view,
     q: String(query.q || '').trim().slice(0, 120),
-    category: ALLOWED_CATEGORIES.has(query.category) ? query.category : '',
+    category: (view === 'audit'
+      ? ALLOWED_CATEGORIES.has(query.category)
+      : query.category === 'Inventory') ? query.category : '',
     action: String(query.action || '').trim().slice(0, 100),
     actor: String(query.actor || '').trim().slice(0, 150),
     inventory_id: '',
@@ -133,8 +137,8 @@ function normalizeFilters(query) {
 }
 
 function whereFor(filters, includeSearch = true) {
-  const conditions = [];
-  const params = [];
+  const conditions = ['activity.source=?'];
+  const params = [filters.view === 'audit' ? 'audit' : 'inventory'];
   if (filters.category) {
     conditions.push('activity.category=?');
     params.push(filters.category);
@@ -177,6 +181,7 @@ function whereFor(filters, includeSearch = true) {
 async function list(rawQuery) {
   const { filters, errors } = normalizeFilters(rawQuery);
   const allWhere = whereFor(filters);
+  const source = filters.view === 'audit' ? 'audit' : 'inventory';
 
   const [countRows] = await db.query(`
     SELECT COUNT(*) AS total
@@ -200,13 +205,15 @@ async function list(rawQuery) {
   const [actions] = await db.query(`
     SELECT DISTINCT activity.action, activity.activity
     FROM (${ACTIVITY_SQL}) activity
+    WHERE activity.source=?
     ORDER BY activity.activity
-  `);
+  `, [source]);
   const [actors] = await db.query(`
     SELECT DISTINCT activity.actor_name
     FROM (${ACTIVITY_SQL}) activity
+    WHERE activity.source=?
     ORDER BY activity.actor_name
-  `);
+  `, [source]);
 
   return {
     filters,

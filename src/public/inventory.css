@@ -24,34 +24,25 @@
 .chemical-summary{gap:5px}
 .chemical-summary span{font-size:10px;text-transform:capitalize}
 .chemical-summary span{padding:2px 7px;border:1px solid var(--line);border-radius:999px;background:#fafbfc}
-.chemical-batches-trigger{padding:2px 7px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:10px}
-.chemical-batches-trigger:hover{border-color:#9ca3af;background:var(--soft)}
-.chemical-batches-dialog{position:fixed;inset:0 0 0 auto;width:min(600px,100vw);height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:visible}
-.chemical-batches-dialog::backdrop{background:rgba(20,24,30,.4);backdrop-filter:blur(2px)}
-.chemical-batches-panel{display:flex;width:100%;height:100%;min-height:0;flex-direction:column;background:var(--panel);box-shadow:-12px 0 38px rgba(20,24,30,.16)}
-.chemical-batches-header{position:relative;z-index:1;display:flex;flex:0 0 auto;flex-direction:column;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
-.chemical-batches-header-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.chemical-batches-header h2{margin:4px 0 0;font-size:18px}
-.chemical-batches-search input{height:36px;margin:0;padding:8px 11px;border-color:var(--line);background:var(--panel);color:var(--text);font-size:12px}
-.chemical-batches-search input::placeholder{color:var(--muted)}
-.chemical-batches-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
-.chemical-batches-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 20px 22px}
-.chemical-batch-card{margin-bottom:11px;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
-.chemical-batch-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.chemical-batch-heading h3{min-width:0;margin:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
-.chemical-expiry-badge{flex:0 0 auto;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:10px;font-weight:650;line-height:1.4}
-.chemical-expiry-badge.is-active{color:var(--green)}
-.chemical-expiry-badge.is-expiring{color:var(--amber)}
-.chemical-expiry-badge.is-expired{color:var(--danger)}
-.chemical-batch-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-.chemical-batch-stat{display:flex;min-width:0;flex-direction:column;gap:3px;padding:9px 10px;border:1px solid var(--line);border-radius:8px}
-.chemical-batch-stat.is-available{background:var(--soft)}
-.chemical-batch-stat span{color:var(--muted);font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
-.chemical-batch-stat strong{font-size:15px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.chemical-batch-info,.chemical-receipt-entry dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;margin:0}
-.chemical-batch-card dl>div{min-width:0}
-.chemical-batch-card dt{color:var(--muted);font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
-.chemical-batch-card dd{margin:2px 0 0;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
+.chemical-bills-trigger{padding:2px 7px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:10px}
+.chemical-bills-trigger:hover{border-color:#9ca3af;background:var(--soft)}
+.chemical-bills-dialog{position:fixed;inset:0 0 0 auto;width:min(600px,100vw);height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--text);overflow:visible}
+.chemical-bills-dialog::backdrop{background:rgba(20,24,30,.4);backdrop-filter:blur(2px)}
+.chemical-bills-panel{display:flex;width:100%;height:100%;min-height:0;flex-direction:column;background:var(--panel);box-shadow:-12px 0 38px rgba(20,24,30,.16)}
+.chemical-bills-header{position:relative;z-index:1;display:flex;flex:0 0 auto;flex-direction:column;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.chemical-bills-header-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.chemical-bills-header h2{margin:4px 0 0;font-size:18px}
+.chemical-bills-search input{height:36px;margin:0;padding:8px 11px;border-color:var(--line);background:var(--panel);color:var(--text);font-size:12px}
+.chemical-bills-search input::placeholder{color:var(--muted)}
+.chemical-bills-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.chemical-bills-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 20px 22px}
+.chemical-bill-card{display:grid;gap:12px;margin-bottom:11px;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.chemical-bill-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chemical-bill-heading h3{min-width:0;margin:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.chemical-bill-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;margin:0}
+.chemical-bill-card dl>div{min-width:0}
+.chemical-bill-card dt{color:var(--muted);font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.chemical-bill-card dd{margin:2px 0 0;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
 .chemical-purchase-details{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .chemical-purchase-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer}
 .chemical-purchase-details summary::-webkit-details-marker{display:none}
@@ -62,9 +53,9 @@
 .chemical-receipt-entry{padding-top:10px}
 .chemical-receipt-entry+ .chemical-receipt-entry{margin-top:10px;border-top:1px solid var(--line)}
 .chemical-receipt-entry h4{margin:0 0 8px;font-size:10px;font-weight:650}
-.chemical-batches-no-results{padding:10px 2px;font-size:12px}
-@media(max-width:640px){.chemical-batches-dialog{width:100vw}.chemical-batches-header{padding:14px 16px}.chemical-batches-content{padding:12px 14px 18px}.chemical-batch-card{padding:12px}}
-@media(max-width:400px){.chemical-batch-info,.chemical-receipt-entry dl{grid-template-columns:minmax(0,1fr)}}
+.chemical-bills-no-results{padding:10px 2px;font-size:12px}
+@media(max-width:640px){.chemical-bills-dialog{width:100vw}.chemical-bills-header{padding:14px 16px}.chemical-bills-content{padding:12px 14px 18px}.chemical-bill-card{padding:12px}}
+@media(max-width:400px){.chemical-bill-info{grid-template-columns:minmax(0,1fr)}}
 .purchase-details{position:relative;margin-top:7px}
 .purchase-details summary{width:max-content;color:#59616d;font-size:10px;cursor:pointer}
 .purchase-details summary:hover{color:var(--text)}
@@ -92,6 +83,10 @@
 .master-table .actions form{display:inline}
 .master-form-card{max-width:760px}
 .master-form-card .flash{grid-column:1/-1;margin:0 0 2px}
+.flash{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flash-message{flex:1}
+.flash-dismiss{flex:0 0 auto;padding:0 2px;border:0;background:transparent;color:inherit;font-size:18px;line-height:1;opacity:.7}
+.flash-dismiss:hover{opacity:1}
 .field-error{color:var(--danger);font-size:10px;font-weight:500}
 .master-autocomplete-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .master-autocomplete-label{display:block;min-width:0;font-size:11px;font-weight:650;color:#454a53}
@@ -229,6 +224,11 @@
 .expiry-badge.urgent,.expiry-badge.expired{background:#fbeaea;color:var(--danger)}
 @media(max-width:700px){.expiry-alert-row{grid-template-columns:1fr;gap:8px}.expiry-alert-date{text-align:left}}
 .activity-page-head{margin-bottom:26px}
+.activity-tabs{display:flex;gap:6px;margin:-12px 0 18px;border-bottom:1px solid var(--line)}
+.activity-tabs a{padding:9px 13px;border-bottom:2px solid transparent;color:var(--muted);font-size:12px;font-weight:650;text-decoration:none}
+.activity-tabs a:hover{color:var(--text);background:var(--soft)}
+.activity-tabs a[aria-current="page"]{border-bottom-color:var(--accent);color:var(--text)}
+.activity-tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .activity-filter-card{display:grid;gap:18px;margin-bottom:22px;padding:20px;overflow:visible}
 .activity-search-row{display:grid;grid-template-columns:minmax(230px,2fr) repeat(3,minmax(150px,1fr));align-items:end;gap:14px}
 .activity-filter-row{display:flex;align-items:flex-end;gap:14px}

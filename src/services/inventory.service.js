@@ -268,6 +268,39 @@ async function productIdFor(conn, name, itemType, unit, minimumStock) {
   return result.insertId;
 }
 
+async function chemicalBillSummaries(chemicalIds) {
+  if (!chemicalIds.length) return new Map();
+  const placeholders = chemicalIds.map(() => '?').join(',');
+  const [rows] = await db.query(`
+    SELECT chemical_id,vendor_bill_no,COUNT(*) AS line_count,MIN(received_date) AS first_received_date
+    FROM (
+      SELECT i.chemical_id,r.vendor_bill_no,r.receipt_date AS received_date
+      FROM inventory_stock_receipts r
+      JOIN inventory_items i ON i.id=r.inventory_id
+      WHERE i.chemical_id IN (${placeholders})
+        AND i.chemical_form IS NOT NULL
+        AND r.vendor_bill_no IS NOT NULL
+      UNION ALL
+      SELECT i.chemical_id,i.vendor_bill_no,i.received_date
+      FROM inventory_items i
+      WHERE i.chemical_id IN (${placeholders})
+        AND i.chemical_form IS NOT NULL
+        AND i.vendor_bill_no IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_stock_receipts r WHERE r.inventory_id=i.id
+        )
+    ) bill_lines
+    GROUP BY chemical_id,vendor_bill_no
+    ORDER BY vendor_bill_no ASC
+  `, [...chemicalIds, ...chemicalIds]);
+  const billsByChemical = new Map();
+  for (const bill of rows) {
+    if (!billsByChemical.has(bill.chemical_id)) billsByChemical.set(bill.chemical_id, []);
+    billsByChemical.get(bill.chemical_id).push(bill);
+  }
+  return billsByChemical;
+}
+
 async function list(user, search) {
   let sql = `
     SELECT i.*,p.minimum_stock,
@@ -300,6 +333,8 @@ async function list(user, search) {
   const [rows] = await db.query(sql, params);
   const chemicalGroups = new Map();
   const result = [];
+  const chemicalIds = [...new Set(rows.map(row => row.chemical_id).filter(Boolean))];
+  const billsByChemical = await chemicalBillSummaries(chemicalIds);
   for (const row of rows) {
     if (!row.chemical_id) {
       result.push(row);
@@ -308,14 +343,13 @@ async function list(user, search) {
     if (!chemicalGroups.has(row.chemical_id)) {
       const copy = {
         ...row,
-        batch_count: 0,
+        bill_count: (billsByChemical.get(row.chemical_id) || []).length,
         aggregate_base: 0,
         package_breakdown_by_key: new Map()
       };
       chemicalGroups.set(row.chemical_id, copy);
     }
     const group = chemicalGroups.get(row.chemical_id);
-    group.batch_count += 1;
     const containerCapacity = Number(row.container_capacity);
     const containerUnit = normalizeUnit(row.container_unit) || normalizeUnit(row.unit);
     // Both database values have a three-decimal scale; integer thousandths avoid float drift.
@@ -449,7 +483,7 @@ async function get(id) {
   return rows[0] || null;
 }
 
-async function chemicalBatches(rawChemicalId) {
+async function chemicalBills(rawChemicalId) {
   const rawId = String(rawChemicalId || '');
   if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
     throw new Error('NOT_FOUND');
@@ -461,63 +495,10 @@ async function chemicalBatches(rawChemicalId) {
   );
   if (!chemicals.length) throw new Error('NOT_FOUND');
 
-  const [batches] = await db.query(`
-    SELECT i.id,i.batch_number,i.packaging_type,i.package_count,
-           i.container_capacity,i.container_unit,i.quantity,i.unit,i.status,
-           i.expiry_date,i.received_date,i.manufacturer,i.location,
-           COALESCE(v.name,i.vendor_name) AS vendor_name,i.vendor_bill_no,
-           i.make_grade,i.received_by,
-           COALESCE(movements.assigned_quantity,0) AS assigned_quantity
-    FROM inventory_items i
-    LEFT JOIN vendor_master v ON v.id=i.vendor_id
-    LEFT JOIN (
-      SELECT inventory_id,SUM(CASE
-        WHEN action='ASSIGN' THEN quantity
-        WHEN action IN ('CONSUME','RETURN') THEN -quantity
-        ELSE 0
-      END) AS assigned_quantity
-      FROM inventory_transactions
-      WHERE assignment_id IS NOT NULL
-      GROUP BY inventory_id
-    ) movements ON movements.inventory_id=i.id
-    WHERE i.chemical_id=? AND i.chemical_form IS NOT NULL
-    ORDER BY i.expiry_date IS NULL,i.expiry_date,i.batch_number,i.id
-  `, [chemicalId]);
-  if (!batches.length) return { chemical: chemicals[0], batches: [] };
-
-  const batchIds = batches.map(batch => batch.id);
-  const placeholders = batchIds.map(() => '?').join(',');
-  const [receipts] = await db.query(`
-    SELECT r.id,r.inventory_id,r.package_count,r.package_capacity,
-           r.measurement_unit,r.received_quantity,r.packaging_type,r.receipt_date,
-           COALESCE(v.name,'') AS vendor_name,r.vendor_bill_no,r.received_by,r.created_at
-    FROM inventory_stock_receipts r
-    LEFT JOIN vendor_master v ON v.id=r.vendor_id
-    WHERE r.inventory_id IN (${placeholders})
-    ORDER BY r.receipt_date,r.id
-  `, batchIds);
-  const receiptsByBatch = new Map();
-  for (const receipt of receipts) {
-    if (!receiptsByBatch.has(receipt.inventory_id)) receiptsByBatch.set(receipt.inventory_id, []);
-    receiptsByBatch.get(receipt.inventory_id).push(receipt);
-  }
-
+  const billsByChemical = await chemicalBillSummaries([chemicalId]);
   return {
     chemical: chemicals[0],
-    batches: batches.map(batch => ({
-      ...batch,
-      receipts: receiptsByBatch.get(batch.id) || [{
-        package_count: batch.package_count || batch.quantity,
-        package_capacity: batch.container_capacity,
-        measurement_unit: batch.container_unit,
-        received_quantity: Number(batch.package_count || batch.quantity) * Number(batch.container_capacity || 0),
-        packaging_type: batch.packaging_type || batch.unit,
-        receipt_date: batch.received_date,
-        vendor_name: batch.vendor_name,
-        vendor_bill_no: batch.vendor_bill_no,
-        received_by: batch.received_by
-      }]
-    }))
+    bills: billsByChemical.get(chemicalId) || []
   };
 }
 
@@ -1025,106 +1006,6 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
   return assignmentId;
 }
 
-async function assignmentMovement(assignmentId, rawQuantity, note, actor, action) {
-  const movementNote = String(note || '').trim();
-  if (movementNote.length > 500) throw new Error('INVALID_REMARKS');
-  const conn = await db.getConnection();
-  let assignment;
-  let quantity;
-  let balanceAfter;
-  let movementName;
-
-  try {
-    await conn.beginTransaction();
-
-    const [rows] = await conn.query(`
-      SELECT a.*,i.item_type,i.status AS inventory_status,i.quantity AS stock_balance
-      FROM inventory_assignments a
-      JOIN inventory_items i ON i.id=a.inventory_id
-      WHERE a.id=?
-      FOR UPDATE
-    `, [assignmentId]);
-    if (!rows.length) throw new Error('NOT_FOUND');
-
-    assignment = rows[0];
-    const [balanceRows] = await conn.query(`
-      SELECT COALESCE(SUM(CASE
-        WHEN action='ASSIGN' THEN quantity
-        WHEN action IN ('CONSUME','RETURN') THEN -quantity
-        ELSE 0
-      END),0) AS balance
-      FROM inventory_transactions
-      WHERE assignment_id=?
-    `, [assignmentId]);
-    const balance = Number(balanceRows[0].balance);
-    if (action === 'CONSUME' && assignment.item_type === 'ASSET') {
-      throw new Error('NOT_CONSUMABLE');
-    }
-    if (action === 'RETURN' && assignment.item_type !== 'ASSET' && !assignment.chemical_form) {
-      throw new Error('NOT_RETURNABLE');
-    }
-    quantity = normalizeStockQuantity(rawQuantity, Boolean(assignment.chemical_form));
-    if (
-      !assignment.chemical_form &&
-      requiresWholeQuantity(assignment.item_type, assignment.unit) &&
-      !Number.isInteger(quantity)
-    ) {
-      throw new Error('INVALID_QUANTITY');
-    }
-    if (quantity > balance) throw new Error(action === 'CONSUME' ? 'INVALID_CONSUMPTION' : 'INVALID_RETURN');
-    if (action === 'RETURN' && Number(assignment.stock_balance) + quantity > MAX_QUANTITY) {
-      throw new Error('STOCK_LIMIT');
-    }
-    balanceAfter = balance - quantity;
-    movementName = action === 'CONSUME' ? 'INVENTORY_CONSUMED' : 'INVENTORY_RETURNED';
-
-    if (action === 'RETURN') {
-      await conn.query(`
-        UPDATE inventory_items
-        SET quantity=quantity+?,
-            status=CASE WHEN status='ASSIGNED' THEN 'AVAILABLE' ELSE status END
-        WHERE id=?
-      `, [quantity, assignment.inventory_id]);
-    }
-
-    await conn.query(`
-      INSERT INTO inventory_transactions(inventory_id,assignment_id,user_id,employee_id,actor_id,action,quantity,unit,details)
-      VALUES(?,?,?,?,?,?,?,?,?)
-    `, [assignment.inventory_id, assignmentId, assignment.user_id, assignment.employee_id, actor.id, action, quantity,
-      assignment.unit, JSON.stringify({
-        note: movementNote || null,
-        batch_number: assignment.batch_number,
-        expiry_date: assignment.expiry_date,
-        chemical_form: assignment.chemical_form,
-        container_capacity: assignment.container_capacity,
-        container_unit: assignment.container_unit,
-        balance_after: balanceAfter
-      })]);
-
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
-  await audit(actor.id, movementName, 'inventory_items', assignment.inventory_id, {
-    assignment_id: assignmentId,
-    quantity,
-    unit: assignment.unit,
-    balance_after: balanceAfter,
-    note: movementNote || null
-  }, actor.ip);
-}
-
-async function consumeAssignment(assignmentId, rawQuantity, note, actor) {
-  return assignmentMovement(assignmentId, rawQuantity, note, actor, 'CONSUME');
-}
-
-async function returnAssignment(assignmentId, rawQuantity, note, actor) {
-  return assignmentMovement(assignmentId, rawQuantity, note, actor, 'RETURN');
-}
-
 async function assignments(user, employeeId) {
   const params = [];
   let employeeFilter = '';
@@ -1136,7 +1017,6 @@ async function assignments(user, employeeId) {
   }
   const [rows] = await db.query(`
     SELECT a.*,i.name AS item_name,i.serial_number,i.item_type,i.location,
-           COALESCE(b.balance,0) AS remaining_quantity,
            COALESCE(e.name,u.name) AS employee_name,
            COALESCE(e.employee_code,u.employee_code) AS employee_code,
            COALESCE(ab.name,'Deleted user') AS assigned_by_name
@@ -1145,24 +1025,10 @@ async function assignments(user, employeeId) {
     LEFT JOIN users u ON u.id=a.user_id
     LEFT JOIN employees e ON e.id=a.employee_id
     LEFT JOIN users ab ON ab.id=a.assigned_by
-    LEFT JOIN (
-      SELECT assignment_id,SUM(CASE
-        WHEN action='ASSIGN' THEN quantity
-        WHEN action IN ('CONSUME','RETURN') THEN -quantity
-        ELSE 0
-      END) AS balance
-      FROM inventory_transactions
-      WHERE assignment_id IS NOT NULL
-      GROUP BY assignment_id
-    ) b ON b.assignment_id=a.id
     ${employeeFilter}
     ORDER BY a.assigned_at DESC,a.id DESC
   `, params);
-  return rows.map(assignment => ({
-    ...assignment,
-    whole_quantity: !assignment.chemical_form &&
-      requiresWholeQuantity(assignment.item_type, assignment.unit)
-  }));
+  return rows;
 }
 
 async function transactions(user) {
@@ -1201,13 +1067,11 @@ module.exports = {
   list,
   assignableItems,
   get,
-  chemicalBatches,
+  chemicalBills,
   billRecords,
   billRecord,
   create,
   assign,
-  consumeAssignment,
-  returnAssignment,
   assignments,
   transactions,
   transactionsForItem,

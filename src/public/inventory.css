@@ -351,6 +351,10 @@
 .assignment-form-head .form-actions{flex-wrap:wrap}
 .assignment-form-card{width:100%;max-width:none;min-width:0;margin:0;overflow:visible}
 .assignment-form-card form{width:100%;min-width:0}
+.assignment-fields{display:flex;flex-direction:column;gap:13px;border:0;padding:0;margin:0;min-width:0}
+.assignment-category-hint{margin-top:-7px;color:var(--danger);font-size:10px}
+.assignment-form-card input:disabled,.assignment-form-card select:disabled,.assignment-form-card textarea:disabled,.assignment-form-card button:disabled{background:var(--soft);border-color:var(--line);color:#9297a0;cursor:not-allowed;box-shadow:none}
+.assignment-form-card input:disabled::placeholder{color:#9297a0}
 .assignment-product-field{display:flex;min-width:0;flex-direction:column;gap:6px}
 .assignment-product-field>label{font-size:11px;font-weight:650;color:#454a53}
 .assignment-product-picker,.assignment-employee-picker{width:100%;min-width:0}

@@ -37,14 +37,6 @@ async function dashboard() {
     availableByCategory[total.category] = Number(total.quantity);
   }
 
-  const [[assignmentSummary]] = await db.query(`
-    SELECT COUNT(DISTINCT a.employee_id) AS employees,
-           COUNT(DISTINCT i.product_id) AS products
-    FROM inventory_assignments a
-    JOIN inventory_items i ON i.id=a.inventory_id
-    WHERE a.employee_id IS NOT NULL
-  `);
-
   const [lowStockProducts] = await db.query(`
     SELECT p.id,COALESCE(MAX(c.name),p.name) AS name,p.item_type,p.unit,p.minimum_stock,
            COALESCE(SUM(CASE
@@ -91,7 +83,6 @@ async function dashboard() {
   return {
     summary,
     availableByCategory,
-    assignmentSummary,
     lowStockProducts,
     expiringBatches,
     recentActivity,

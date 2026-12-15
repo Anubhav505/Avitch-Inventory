@@ -17,5 +17,5 @@ echo App start nahi hui. MySQL aur server window check karo.
 exit /b 1
 
 :open_app
-start "" "http://localhost:3000/login"
+start "" "http://localhost:3000/"
 exit /b

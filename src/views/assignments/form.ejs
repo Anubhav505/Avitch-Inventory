@@ -9,99 +9,104 @@
   <form method="post" action="<%= action %>" class="stack" id="assignment_form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Category
-      <select id="inventory_category">
-        <option value="all">All categories</option>
+      <select id="inventory_category" required>
+        <option value="" selected disabled>Choose a category</option>
         <option value="chemical">Chemicals</option>
         <option value="glassware">Glassware</option>
         <option value="equipment">Equipment &amp; instruments</option>
       </select>
     </label>
-    <div class="assignment-product-field">
-      <label for="inventory_search">Product *</label>
-      <div class="master-autocomplete assignment-product-picker" data-inventory-picker>
-        <input id="inventory_search" type="text" role="combobox" aria-autocomplete="list"
-          aria-haspopup="listbox" aria-expanded="false" aria-controls="inventory_options"
-          autocomplete="off" placeholder="Search products, types, vendors, batches, or codes" required>
-        <input id="inventory_id" type="hidden" name="inventory_id">
-        <div id="inventory_options" class="master-autocomplete-list" role="listbox" hidden>
-          <% items.forEach(item=>{ %>
-            <button type="button" class="master-autocomplete-option" role="option" aria-selected="false"
-              id="inventory_option_<%= item.id %>"
-              data-id="<%= item.id %>"
-              data-name="<%= item.name %>"
-              data-category="<%= item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment' %>"
-              data-search="<%= [item.name,item.asset_code,item.serial_number,item.batch_number,item.vendor_name,item.category,item.chemical_form,item.glassware_type,item.material,item.equipment_type,item.model_number,item.capacity,item.unit,item.container_unit,item.capacity_unit,item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment'].filter(Boolean).join(' ').toLocaleLowerCase() %>"
-              data-balance="<%= item.assignable_quantity %>"
-              data-unit="<%= item.unit %>"
-              data-whole-quantity="<%= item.whole_quantity %>"
-              data-chemical="<%= Boolean(item.chemical_form) %>"
-              data-capacity="<%= item.container_capacity||'' %>"
-              data-capacity-unit="<%= item.container_unit||'' %>"
-              data-batch="<%= item.batch_number||'' %>"
-              data-serial="<%= item.serial_number||'' %>"
-              data-asset-code="<%= item.asset_code||'' %>"
-              data-vendor="<%= item.vendor_name||'' %>"
-              data-glassware-type="<%= item.glassware_type||'' %>"
-              data-material="<%= item.material||'' %>"
-              data-glassware-capacity="<%= item.capacity||'' %>"
-              data-glassware-capacity-unit="<%= item.capacity_unit||'' %>"
-              data-equipment-type="<%= item.equipment_type||'' %>"
-              data-model="<%= item.model_number||'' %>">
-              <strong><%= item.name %></strong>
-              <small>
-                <% if(item.chemical_form){ %>
-                  Chemical · <%= item.chemical_form.toLowerCase() %> · <%= item.container_capacity %> <%= item.container_unit %> · batch <%= item.batch_number||'—' %>
-                <% } else if(item.glassware_master_id){ %>
-                  Glassware · <%= item.glassware_type||'Glassware' %><% if(item.capacity){ %> · <%= item.capacity %> <%= item.capacity_unit %><% } %><% if(item.material){ %> · <%= item.material %><% } %>
-                <% } else { %>
-                  Equipment &amp; instruments · <%= item.equipment_type||item.category||'Equipment' %><% if(item.model_number){ %> · model <%= item.model_number %><% } %>
-                <% } %>
-                <% if(item.asset_code){ %> · code <%= item.asset_code %><% } %>
-                <% if(item.serial_number){ %> · serial <%= item.serial_number %><% } %>
-                <% if(item.vendor_name){ %> · <%= item.vendor_name %><% } %>
-                · Available: <%= Number(item.assignable_quantity).toLocaleString() %> <%= item.chemical_form?'packages':item.unit %>
-              </small>
-            </button>
-          <% }) %>
-          <div class="master-autocomplete-empty" hidden>No matching available products. Try another search.</div>
+    <p id="category_hint" class="muted assignment-category-hint">Choose a category to unlock the rest of the form.</p>
+    <fieldset id="assignment_fields" class="assignment-fields" disabled>
+      <div class="assignment-product-field">
+        <label for="inventory_search">Product *</label>
+        <div class="master-autocomplete assignment-product-picker" data-inventory-picker>
+          <input id="inventory_search" type="text" role="combobox" aria-autocomplete="list"
+            aria-haspopup="listbox" aria-expanded="false" aria-controls="inventory_options"
+            autocomplete="off" placeholder="Choose a category first" required>
+          <input id="inventory_id" type="hidden" name="inventory_id">
+          <div id="inventory_options" class="master-autocomplete-list" role="listbox" hidden>
+            <% items.forEach(item=>{ %>
+              <button type="button" class="master-autocomplete-option" role="option" aria-selected="false"
+                id="inventory_option_<%= item.id %>"
+                data-id="<%= item.id %>"
+                data-name="<%= item.name %>"
+                data-category="<%= item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment' %>"
+                data-search="<%= [item.name,item.asset_code,item.serial_number,item.batch_number,item.vendor_name,item.category,item.chemical_form,item.glassware_type,item.material,item.equipment_type,item.model_number,item.capacity,item.unit,item.container_unit,item.capacity_unit,item.chemical_form?'chemical':item.glassware_master_id?'glassware':'equipment'].filter(Boolean).join(' ').toLocaleLowerCase() %>"
+                data-balance="<%= item.assignable_quantity %>"
+                data-unit="<%= item.unit %>"
+                data-whole-quantity="<%= item.whole_quantity %>"
+                data-chemical="<%= Boolean(item.chemical_form) %>"
+                data-capacity="<%= item.container_capacity||'' %>"
+                data-capacity-unit="<%= item.container_unit||'' %>"
+                data-batch="<%= item.batch_number||'' %>"
+                data-serial="<%= item.serial_number||'' %>"
+                data-asset-code="<%= item.asset_code||'' %>"
+                data-vendor="<%= item.vendor_name||'' %>"
+                data-glassware-type="<%= item.glassware_type||'' %>"
+                data-material="<%= item.material||'' %>"
+                data-glassware-capacity="<%= item.capacity||'' %>"
+                data-glassware-capacity-unit="<%= item.capacity_unit||'' %>"
+                data-equipment-type="<%= item.equipment_type||'' %>"
+                data-model="<%= item.model_number||'' %>">
+                <strong><%= item.name %></strong>
+                <small>
+                  <% if(item.chemical_form){ %>
+                    Chemical · <%= item.chemical_form.toLowerCase() %> · <%= item.container_capacity %> <%= item.container_unit %> · batch <%= item.batch_number||'—' %>
+                  <% } else if(item.glassware_master_id){ %>
+                    Glassware · <%= item.glassware_type||'Glassware' %><% if(item.capacity){ %> · <%= item.capacity %> <%= item.capacity_unit %><% } %><% if(item.material){ %> · <%= item.material %><% } %>
+                  <% } else { %>
+                    Equipment &amp; instruments · <%= item.equipment_type||item.category||'Equipment' %><% if(item.model_number){ %> · model <%= item.model_number %><% } %>
+                  <% } %>
+                  <% if(item.asset_code){ %> · code <%= item.asset_code %><% } %>
+                  <% if(item.serial_number){ %> · serial <%= item.serial_number %><% } %>
+                  <% if(item.vendor_name){ %> · <%= item.vendor_name %><% } %>
+                  · Available: <%= Number(item.assignable_quantity).toLocaleString() %> <%= item.chemical_form?'packages':item.unit %>
+                </small>
+              </button>
+            <% }) %>
+            <div class="master-autocomplete-empty" hidden>No matching available products. Try another search.</div>
+          </div>
         </div>
+        <p id="inventory_selection_details" class="muted" aria-live="polite" hidden></p>
       </div>
-      <p id="inventory_selection_details" class="muted" aria-live="polite" hidden></p>
-    </div>
 
-    <div class="assignment-product-field">
-      <label for="employee_search">Employee *</label>
-      <div class="master-autocomplete assignment-employee-picker" data-employee-picker>
-        <input id="employee_search" type="text" role="combobox" aria-autocomplete="list"
-          aria-haspopup="listbox" aria-expanded="false" aria-controls="employee_options"
-          autocomplete="off" placeholder="Search by employee name or ID" required>
-        <input id="employee_id" type="hidden" name="employee_id">
-        <div id="employee_options" class="master-autocomplete-list" role="listbox" hidden>
-          <% employees.forEach(employee=>{ %>
-            <button type="button" class="master-autocomplete-option" role="option" aria-selected="false"
-              id="employee_option_<%= employee.id %>"
-              data-id="<%= employee.id %>"
-              data-name="<%= employee.name %>"
-              data-code="<%= employee.employee_code %>"
-              data-search="<%= (employee.employee_code+' '+employee.name).toLocaleLowerCase() %>">
-              <strong><%= employee.name %></strong>
-              <small><%= employee.employee_code %></small>
-            </button>
-          <% }) %>
-          <div class="master-autocomplete-empty" hidden>No matching employees.</div>
+      <div class="assignment-product-field">
+        <label for="employee_search">Employee *</label>
+        <div class="master-autocomplete assignment-employee-picker" data-employee-picker>
+          <input id="employee_search" type="text" role="combobox" aria-autocomplete="list"
+            aria-haspopup="listbox" aria-expanded="false" aria-controls="employee_options"
+            autocomplete="off" placeholder="Search by employee name or ID" required>
+          <input id="employee_id" type="hidden" name="employee_id">
+          <div id="employee_options" class="master-autocomplete-list" role="listbox" hidden>
+            <% employees.forEach(employee=>{ %>
+              <button type="button" class="master-autocomplete-option" role="option" aria-selected="false"
+                id="employee_option_<%= employee.id %>"
+                data-id="<%= employee.id %>"
+                data-name="<%= employee.name %>"
+                data-code="<%= employee.employee_code %>"
+                data-search="<%= (employee.employee_code+' '+employee.name).toLocaleLowerCase() %>">
+                <strong><%= employee.name %></strong>
+                <small><%= employee.employee_code %></small>
+              </button>
+            <% }) %>
+            <div class="master-autocomplete-empty" hidden>No matching employees.</div>
+          </div>
         </div>
       </div>
-    </div>
-    <label id="quantity_label">Quantity to issue *
-      <input id="quantity" type="number" step="0.001" min="0.001" name="quantity" value="1" required>
-    </label>
-    <label>Remarks<textarea name="remarks" maxlength="500" rows="2"></textarea></label>
-    <button class="primary" type="submit">Confirm assignment</button>
+      <label id="quantity_label">Quantity to issue *
+        <input id="quantity" type="number" step="0.001" min="0.001" name="quantity" value="1" required>
+      </label>
+      <label>Remarks<textarea name="remarks" maxlength="500" rows="2"></textarea></label>
+      <button class="primary" type="submit">Confirm assignment</button>
+    </fieldset>
   </form>
 </section>
 <script>
   const assignmentForm = document.getElementById('assignment_form');
   const categorySelect = document.getElementById('inventory_category');
+  const categoryHint = document.getElementById('category_hint');
+  const assignmentFields = document.getElementById('assignment_fields');
   const picker = document.querySelector('[data-inventory-picker]');
   const searchInput = document.getElementById('inventory_search');
   const inventoryId = document.getElementById('inventory_id');
@@ -146,7 +151,7 @@
     const terms = query.split(/\s+/).filter(Boolean);
     let visibleCount = 0;
     productOptions.forEach(option => {
-      const matches = (activeCategory === 'all' || option.dataset.category === activeCategory) &&
+      const matches = option.dataset.category === activeCategory &&
         terms.every(term => option.dataset.search.includes(term));
       option.hidden = !matches;
       option.setAttribute('aria-selected', 'false');
@@ -176,6 +181,11 @@
 
   categorySelect.addEventListener('change', () => {
     activeCategory = categorySelect.value;
+    assignmentFields.disabled = !activeCategory;
+    categoryHint.hidden = Boolean(activeCategory);
+    searchInput.placeholder = activeCategory
+      ? 'Search products, types, vendors, batches, or codes'
+      : 'Choose a category first';
     searchInput.value = '';
     searchInput.setCustomValidity('');
     resetProductSelection();
@@ -221,7 +231,7 @@
   searchInput.addEventListener('keydown', event => {
     if (productFilterTimeout) applyProductFilter();
     const visibleOptions = productOptions.filter(option => !option.hidden &&
-      (activeCategory === 'all' || option.dataset.category === activeCategory));
+      option.dataset.category === activeCategory);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (optionList.hidden || !visibleOptions.length) return;
       event.preventDefault();

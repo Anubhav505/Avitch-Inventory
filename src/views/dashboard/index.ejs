@@ -10,14 +10,6 @@
     <span>Products</span>
     <strong><%= Number(data.summary.total||0).toLocaleString() %></strong>
   </a>
-  <a class="overview-stat" href="/assignments">
-    <span>Employees assigned</span>
-    <strong><%= Number(data.assignmentSummary.employees||0).toLocaleString() %></strong>
-  </a>
-  <a class="overview-stat" href="/assignments">
-    <span>Products assigned</span>
-    <strong><%= Number(data.assignmentSummary.products||0).toLocaleString() %></strong>
-  </a>
   <a class="overview-stat" href="#low-stock">
     <span>Low stock</span>
     <strong><%= Number(data.lowStockProducts.length||0).toLocaleString() %></strong>

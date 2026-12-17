@@ -86,7 +86,7 @@ The assignment history keeps the issue information:
 - After any stock from a chemical line is issued, its batch, expiry and package-size details are locked to preserve traceability.
 - Issuing containers automatically deducts them from available stock. Each assignment records who issued it, who received it, when, and its batch/expiry/package details. Employee quantities are not tracked after assignment.
 - Expiry dates and batches are visible in inventory and issue records for traceability.
-- Inventory provides one printable bill record per bill number, branded for AVITECH NUTRITION PVT. LTD. and listing every chemical receipt on that bill, including each chemical's batch number. It includes company and vendor acknowledgment signature fields; use the browser's print dialog to print or save it as a PDF.
+- Inventory provides one printable bill record per bill number, branded for AVITECH NUTRITION PVT. LTD. and listing every chemical receipt on that bill, including each chemical's batch number, package price, GST, and total amount. Chemical receipts capture the price per package and calculate GST-inclusive totals from the number received.
 
 ## Setup
 
@@ -122,4 +122,13 @@ scripts have been removed.
 This script drops and recreates the application tables. Do not run it against
 an existing database containing data you need to preserve. Back up or export
 that data before rebuilding; this project no longer includes upgrade scripts
-for older database versions.
+for older database versions. To add chemical receipt pricing to an existing
+database without rebuilding it, back up the database and run this one-time
+change:
+
+```sql
+ALTER TABLE inventory_stock_receipts
+  ADD COLUMN unit_price DECIMAL(12,2) NULL,
+  ADD COLUMN gst_percentage DECIMAL(5,2) NULL,
+  ADD COLUMN total_amount DECIMAL(14,2) NULL;
+```

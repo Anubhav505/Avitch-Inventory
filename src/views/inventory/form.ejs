@@ -80,12 +80,6 @@ const selectedEquipment = equipment.find(record =>
         </select>
         <% if(item?.chemical_form){ %><input type="hidden" name="chemical_form" value="<%= item.chemical_form %>"><% } %>
       </label>
-      <% if(!item){ %>
-        <label class="chemical-create-toggle">
-          <input id="create_new_chemical" name="create_new_chemical" type="checkbox" <%= formValues.create_new_chemical?'checked':'' %>> Create a new chemical
-        </label>
-        <label id="new_chemical_name_field" hidden>New chemical name *<input id="chemical_name" name="chemical_name" maxlength="150" value="<%= formValues.chemical_name||'' %>"></label>
-      <% } %>
       <%- include('../partials/master-autocomplete', {
         label: 'Chemical name',
         fieldName: 'chemical_id',
@@ -101,9 +95,23 @@ const selectedEquipment = equipment.find(record =>
     </div>
     <% if(!item){ %><p id="chemical-type-warning" class="span-2 chemical-type-warning" role="alert" hidden>Please choose a chemical type.</p><% } %>
     <div id="chemical_fields" class="span-2 grid-form" <%= formValues.chemical_form?'':'hidden' %>>
-      <div class="chemical-capacity-row">
+      <h3 class="span-2 inventory-form-section-heading"><%= item?'Package details':'Package and pricing' %></h3>
+      <div class="chemical-package-grid">
         <label>Qty received from vendor (packages) *
           <input id="package_count" type="number" step="1" min="1" name="package_count" value="<%= formValues.package_count??'' %>" <%= item?'readonly':'' %>>
+        </label>
+        <label id="chemical_unit_field" data-chemical-type-required>Package unit *
+          <% const selectedPackaging=formValues.packaging_type||formValues.unit||'Bottle'; %>
+          <% if(item){ %>
+            <input id="chemical_package_unit" value="<%= selectedPackaging %>" readonly>
+            <input type="hidden" name="packaging_type" value="<%= selectedPackaging %>">
+          <% }else{ %>
+            <select id="chemical_package_unit" name="packaging_type" required>
+              <% ['Bottle','Box','Bag','Drum','Jar','Can','Tin','Pouch','Sachet','Packet','Vial','Ampoule','Tube','Carton','Case','Tray','Pack','Package','Kit','Set','Piece','Pair'].forEach(x=>{ %>
+                <option value="<%= x %>" <%= selectedPackaging===x?'selected':'' %>><%= x %></option>
+              <% }) %>
+            </select>
+          <% } %>
         </label>
         <label>Container capacity *
           <input type="number" step="0.001" min="0.001" name="container_capacity" value="<%= formValues.container_capacity||'' %>">
@@ -115,8 +123,22 @@ const selectedEquipment = equipment.find(record =>
             <% }) %>
           </select>
         </label>
+        <% if(!item){ %>
+          <label>Price per package *
+            <input id="chemical_unit_price" type="number" step="0.01" min="0" max="9999999999.99" name="unit_price" value="<%= formValues.unit_price??'' %>">
+          </label>
+          <label>GST *
+            <select id="chemical_gst_percentage" name="gst_percentage">
+              <option value="">Select GST</option>
+              <% [0,5,12,18,28].forEach(rate=>{ %>
+                <option value="<%= rate %>" <%= String(formValues.gst_percentage??'')===String(rate)?'selected':'' %>><%= rate %>%</option>
+              <% }) %>
+            </select>
+          </label>
+        <% } %>
       </div>
       <p id="chemical-total-preview" class="span-2 muted"></p>
+      <% if(!item){ %><p id="chemical-cost-preview" class="span-2 muted" aria-live="polite"></p><% } %>
     </div>
     <div id="glassware_fields" class="span-2 grid-form" <%= formValues.glassware_master_id?'':'hidden' %>>
       <label>Glassware type *<input name="glassware_type" maxlength="100" data-master-required value="<%= formValues.glassware_type||'' %>"></label>
@@ -158,19 +180,7 @@ const selectedEquipment = equipment.find(record =>
     </div>
     <label id="quantity_field" data-chemical-type-required <%= formValues.chemical_form?'hidden':'' %>><%= item?'Quantity':'Qty received from vendor' %> *<input id="quantity" type="number" step="0.001" min="0.001" name="quantity" required value="<%= formValues.quantity??1 %>" <%= item?'readonly':'' %>></label>
     <label id="stock_unit_field" data-chemical-type-required <%= formValues.chemical_form?'hidden':'' %>>Unit *<input id="unit" name="unit" maxlength="30" value="<%= formValues.unit||'Piece' %>" required <%= item?'readonly':'' %>></label>
-    <label id="chemical_unit_field" data-chemical-type-required <%= formValues.chemical_form?'':'hidden' %>>Package unit *
-      <% const selectedPackaging=formValues.packaging_type||formValues.unit||'Bottle'; %>
-      <% if(item){ %>
-        <input id="chemical_package_unit" value="<%= selectedPackaging %>" readonly>
-        <input type="hidden" name="packaging_type" value="<%= selectedPackaging %>">
-      <% }else{ %>
-        <select id="chemical_package_unit" name="packaging_type" required>
-          <% ['Bottle','Box','Bag','Drum','Jar','Can','Tin','Pouch','Sachet','Packet','Vial','Ampoule','Tube','Carton','Case','Tray','Pack','Package','Kit','Set','Piece','Pair'].forEach(x=>{ %>
-            <option value="<%= x %>" <%= selectedPackaging===x?'selected':'' %>><%= x %></option>
-          <% }) %>
-        </select>
-      <% } %>
-    </label>
+    <h3 class="span-2 inventory-form-section-heading">Vendor and receipt details</h3>
     <%- include('../partials/master-autocomplete', {
       label: 'Vendor name',
       fieldName: 'vendor_id',
@@ -226,6 +236,8 @@ const selectedEquipment = equipment.find(record =>
   const capacityUnit = document.querySelector('[name="container_unit"]');
   const quantity = document.getElementById('quantity');
   const packageCount = document.getElementById('package_count');
+  const chemicalUnitPrice = document.getElementById('chemical_unit_price');
+  const chemicalGstPercentage = document.getElementById('chemical_gst_percentage');
   const chemicalSearch = document.getElementById('chemical_search');
   const chemicalId = document.getElementById('chemical_id');
   const chemicalNameControls = document.querySelectorAll('#chemical_search, #chemical_id, #chemical_options button');
@@ -245,9 +257,6 @@ const selectedEquipment = equipment.find(record =>
   const chemicalTypeDependentFields = Array.from(document.querySelectorAll('[data-chemical-type-required]'));
   const chemicalTypeWarning = document.getElementById('chemical-type-warning');
   const receivedByCombobox = document.querySelector('[data-received-by]');
-  const createNewChemical = document.getElementById('create_new_chemical');
-  const newChemicalNameField = document.getElementById('new_chemical_name_field');
-  const newChemicalName = document.getElementById('chemical_name');
   let activeCategory = isNewInventory
     ? (glasswareMaster?.value ? 'glassware' : equipmentMaster?.value ? 'equipment' : 'chemical')
     : null;
@@ -465,6 +474,7 @@ const selectedEquipment = equipment.find(record =>
 
   document.querySelectorAll('[data-master-combobox]').forEach(combobox => {
     const input = combobox.querySelector('[data-master-input]');
+    const toggle = combobox.querySelector('[data-master-toggle]');
     const idInput = combobox.querySelector('input[type="hidden"]');
     const list = combobox.querySelector('[role="listbox"]');
     const options = Array.from(list.querySelectorAll('[role="option"]'));
@@ -474,11 +484,13 @@ const selectedEquipment = equipment.find(record =>
     function showOptions() {
       list.hidden = false;
       input.setAttribute('aria-expanded', 'true');
+      toggle.setAttribute('aria-expanded', 'true');
     }
 
     function hideOptions() {
       list.hidden = true;
       input.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-activedescendant');
       activeIndex = -1;
     }
@@ -507,6 +519,14 @@ const selectedEquipment = equipment.find(record =>
     input.addEventListener('focus', () => {
       filterOptions();
       showOptions();
+    });
+    toggle.addEventListener('mousedown', event => event.preventDefault());
+    toggle.addEventListener('click', () => {
+      const shouldOpen = list.hidden;
+      if (shouldOpen) filterOptions();
+      input.focus();
+      if (shouldOpen) showOptions();
+      else hideOptions();
     });
     input.addEventListener('input', () => {
       idInput.value = '';
@@ -597,6 +617,31 @@ const selectedEquipment = equipment.find(record =>
       : '';
   }
 
+  function updateChemicalCostPreview() {
+    const preview = document.getElementById('chemical-cost-preview');
+    if (!preview || !packageCount || !chemicalUnitPrice || !chemicalGstPercentage) return;
+    const count = Number(packageCount.value);
+    const unitPrice = Number(chemicalUnitPrice.value);
+    const gstPercentage = Number(chemicalGstPercentage.value);
+    if (
+      !packageCount.value || !chemicalUnitPrice.value || !chemicalGstPercentage.value ||
+      !Number.isFinite(count) || count <= 0 ||
+      !Number.isFinite(unitPrice) || unitPrice < 0 ||
+      !Number.isFinite(gstPercentage)
+    ) {
+      preview.textContent = '';
+      return;
+    }
+    const subtotal = Math.round(count * unitPrice * 100) / 100;
+    const gstAmount = Math.round(subtotal * gstPercentage) / 100;
+    const total = subtotal + gstAmount;
+    const currency = amount => new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR'
+    }).format(amount);
+    preview.textContent = `Subtotal: ${currency(subtotal)} · GST (${gstPercentage}%): ${currency(gstAmount)} · Total amount: ${currency(total)}`;
+  }
+
   function updateChemicalFields(syncInventoryMaster = true) {
     const isChemical = Boolean(chemicalForm.value);
     chemicalFields.hidden = !isChemical || (isNewInventory && activeCategory !== 'chemical');
@@ -647,9 +692,14 @@ const selectedEquipment = equipment.find(record =>
         capacityUnit.value = chemicalForm.value === 'LIQUID' ? 'ml' : 'g';
       }
       if (packageCount) packageCount.required = isNewInventory;
+      if (chemicalUnitPrice) chemicalUnitPrice.required = isNewInventory;
+      if (chemicalGstPercentage) chemicalGstPercentage.required = isNewInventory;
       updateChemicalTotalPreview();
+      updateChemicalCostPreview();
     } else if (packageCount) {
       packageCount.required = false;
+      if (chemicalUnitPrice) chemicalUnitPrice.required = false;
+      if (chemicalGstPercentage) chemicalGstPercentage.required = false;
     }
     if (!isChemical && isNewInventory && syncInventoryMaster) {
       const selectedMaster = glasswareMaster?.value ? glasswareMaster : equipmentMaster;
@@ -677,27 +727,13 @@ const selectedEquipment = equipment.find(record =>
     });
   }
 
-  function updateNewChemicalMode() {
-    if (!createNewChemical) return;
-    const creating = createNewChemical.checked;
-    newChemicalNameField.hidden = !creating;
-    newChemicalName.required = creating;
-    const autocomplete = chemicalSearch?.closest('[data-master-combobox]');
-    if (autocomplete) autocomplete.hidden = creating;
-    if (creating) {
-      chemicalId.value = '';
-      chemicalSearch.value = '';
-      chemicalSearch.required = false;
-    } else {
-      chemicalSearch.required = Boolean(chemicalForm.value);
-    }
-  }
-  createNewChemical?.addEventListener('change', updateNewChemicalMode);
-  chemicalForm.addEventListener('change', () => {
-    updateChemicalFields();
-    updateNewChemicalMode();
+  chemicalForm.addEventListener('change', () => updateChemicalFields());
+  if (packageCount) packageCount.addEventListener('input', () => {
+    updateChemicalTotalPreview();
+    updateChemicalCostPreview();
   });
-  if (packageCount) packageCount.addEventListener('input', updateChemicalTotalPreview);
+  chemicalUnitPrice?.addEventListener('input', updateChemicalCostPreview);
+  chemicalGstPercentage?.addEventListener('change', updateChemicalCostPreview);
   capacityUnit?.addEventListener('change', updateChemicalTotalPreview);
   document.querySelector('[name="container_capacity"]')?.addEventListener('input', updateChemicalTotalPreview);
   chemicalPackageUnit.addEventListener('change', () => {
@@ -724,5 +760,4 @@ const selectedEquipment = equipment.find(record =>
   if (categoryTabs.length) selectInventoryCategory(activeCategory);
   updateInventoryMasterFields();
   updateChemicalFields();
-  updateNewChemicalMode();
 </script>

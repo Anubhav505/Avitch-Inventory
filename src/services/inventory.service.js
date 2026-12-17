@@ -80,6 +80,14 @@ function normalizeQuantity(value) {
   return quantity;
 }
 
+function normalizeChemicalUnitPrice(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(raw)) throw new Error('INVALID_CHEMICAL_PRICE');
+  const price = Number(raw);
+  if (!Number.isFinite(price) || price > 9999999999.99) throw new Error('INVALID_CHEMICAL_PRICE');
+  return price;
+}
+
 function chemicalDetails(data, chemicalName, existingPackageUnit) {
   const form = String(data.chemical_form || '').toUpperCase();
   if (!form) return null;
@@ -547,7 +555,8 @@ async function billRecord(billNumber) {
            COALESCE(r.received_by,i.received_by) AS received_by,
            i.make_grade,i.manufacturer,i.expiry_date,i.location,
            i.unit,r.package_count,r.package_capacity,r.measurement_unit,
-           r.packaging_type,r.received_quantity AS quantity_received
+           r.packaging_type,r.received_quantity AS quantity_received,
+           r.unit_price,r.gst_percentage,r.total_amount
     FROM inventory_stock_receipts r
     JOIN inventory_items i ON i.id=r.inventory_id
     LEFT JOIN chemical_master c ON c.id=i.chemical_id
@@ -570,7 +579,8 @@ async function billRecord(billNumber) {
              )
              FROM inventory_transactions t
              WHERE t.inventory_id=i.id AND t.action='ADD'
-           ),i.quantity) AS quantity_received
+           ),i.quantity) AS quantity_received,
+           NULL AS unit_price,NULL AS gst_percentage,NULL AS total_amount
     FROM inventory_items i
     LEFT JOIN chemical_master c ON c.id=i.chemical_id
     LEFT JOIN vendor_master v ON v.id=i.vendor_id
@@ -631,37 +641,21 @@ async function create(data, user) {
     const form = String(data.chemical_form || '').toUpperCase();
     let chemicalMaster = null;
     if (form) {
-      const chemicalName = String(data.chemical_name || '').trim();
-      if (data.chemical_id) {
-        chemicalMaster = await selectedMaster(conn, 'chemical_master', data.chemical_id, true, 'INVALID_CHEMICAL_MASTER');
-        const [masterRows] = await conn.query(
-          'SELECT id,name,chemical_type FROM chemical_master WHERE id=? FOR UPDATE',
-          [chemicalMaster.id]
+      if (!data.chemical_id) throw new Error('INVALID_CHEMICAL_MASTER');
+      chemicalMaster = await selectedMaster(conn, 'chemical_master', data.chemical_id, true, 'INVALID_CHEMICAL_MASTER');
+      const [masterRows] = await conn.query(
+        'SELECT id,name,chemical_type FROM chemical_master WHERE id=? FOR UPDATE',
+        [chemicalMaster.id]
+      );
+      chemicalMaster = masterRows[0];
+      if (!chemicalMaster?.chemical_type) {
+        await conn.query(
+          'UPDATE chemical_master SET chemical_type=? WHERE id=?',
+          [form, chemicalMaster.id]
         );
-        chemicalMaster = masterRows[0];
-        if (!chemicalMaster?.chemical_type) {
-          await conn.query(
-            'UPDATE chemical_master SET chemical_type=? WHERE id=?',
-            [form, chemicalMaster.id]
-          );
-          chemicalMaster.chemical_type = form;
-        }
-        if (chemicalMaster.chemical_type !== form) throw new Error('CHEMICAL_TYPE_MISMATCH');
-      } else {
-        if (!chemicalName || chemicalName.length > 150) throw new Error('INVALID_CHEMICAL_MASTER');
-        const [inserted] = await conn.query(
-          'INSERT INTO chemical_master(name,chemical_type) VALUES(?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)',
-          [chemicalName, form]
-        );
-        const [masterRows] = await conn.query(
-          'SELECT id,name,chemical_type FROM chemical_master WHERE id=? FOR UPDATE',
-          [inserted.insertId]
-        );
-        chemicalMaster = masterRows[0];
-        if (!chemicalMaster || chemicalMaster.chemical_type !== form) {
-          throw new Error('CHEMICAL_TYPE_MISMATCH');
-        }
+        chemicalMaster.chemical_type = form;
       }
+      if (chemicalMaster.chemical_type !== form) throw new Error('CHEMICAL_TYPE_MISMATCH');
     }
     if (chemicalMaster && (data.glassware_master_id || data.equipment_master_id)) {
       throw new Error('INVALID_ITEM_MASTER');
@@ -683,12 +677,27 @@ async function create(data, user) {
     const location = String(data.location || '').trim() || null;
     const packageCountRaw = String(data.package_count ?? data.quantity ?? '').trim();
     const quantityPerPackage = chemical ? chemical.capacity : null;
+    const unitPrice = chemical ? normalizeChemicalUnitPrice(data.unit_price) : null;
+    const gstPercentage = chemical ? Number(data.gst_percentage) : null;
+    if (chemical && ![0, 5, 12, 18, 28].includes(gstPercentage)) {
+      throw new Error('INVALID_CHEMICAL_PRICE');
+    }
+    let totalAmount = null;
     let quantity;
     let existingChemicalLine = null;
     let chemicalBatchNumber = chemical?.batchNumber || null;
     if (chemical) {
       packageCount = normalizeStockQuantity(packageCountRaw, true);
       if (!Number.isInteger(packageCount)) throw new Error('INVALID_QUANTITY');
+      const subtotalCents = Math.round(unitPrice * 100) * packageCount;
+      const gstCents = Math.round(subtotalCents * gstPercentage / 100);
+      if (
+        !Number.isSafeInteger(subtotalCents) || !Number.isSafeInteger(gstCents) ||
+        subtotalCents + gstCents > 99999999999999
+      ) {
+        throw new Error('INVALID_CHEMICAL_PRICE');
+      }
+      totalAmount = (subtotalCents + gstCents) / 100;
       quantity = Number((packageCount * quantityPerPackage).toFixed(3));
       if (!Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) throw new Error('INVALID_QUANTITY');
       const [batchLines] = await conn.query(`
@@ -834,12 +843,14 @@ async function create(data, user) {
       const [receipt] = await conn.query(`
         INSERT INTO inventory_stock_receipts(
           inventory_id,package_count,package_capacity,measurement_unit,received_quantity,
-          packaging_type,receipt_date,vendor_id,vendor_bill_no,received_by,created_by
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+          packaging_type,receipt_date,vendor_id,vendor_bill_no,received_by,created_by,
+          unit_price,gst_percentage,total_amount
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `, [
         inventoryId, packageCount, chemical.capacity, chemical.unit, quantity,
         chemical.packageUnit, receivedDate || null, vendorMaster?.id || null,
-        vendorBillNo || null, receivedBy || null, user.id
+        vendorBillNo || null, receivedBy || null, user.id,
+        unitPrice, gstPercentage, totalAmount
       ]);
       receiptId = receipt.insertId;
     }
@@ -1017,6 +1028,12 @@ async function assignments(user, employeeId) {
   }
   const [rows] = await db.query(`
     SELECT a.*,i.name AS item_name,i.serial_number,i.item_type,i.location,
+           CONCAT_WS(', ',NULLIF(i.vendor_bill_no,''),(
+             SELECT GROUP_CONCAT(DISTINCT r.vendor_bill_no ORDER BY r.vendor_bill_no SEPARATOR ', ')
+             FROM inventory_stock_receipts r
+             WHERE r.inventory_id=i.id AND r.vendor_bill_no IS NOT NULL
+               AND COALESCE(r.vendor_bill_no,'')<>COALESCE(i.vendor_bill_no,'')
+           )) AS vendor_bill_no,
            COALESCE(e.name,u.name) AS employee_name,
            COALESCE(e.employee_code,u.employee_code) AS employee_code,
            COALESCE(ab.name,'Deleted user') AS assigned_by_name

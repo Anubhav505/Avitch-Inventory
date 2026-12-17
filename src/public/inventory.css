@@ -91,6 +91,10 @@
 .master-autocomplete-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .master-autocomplete-label{display:block;min-width:0;font-size:11px;font-weight:650;color:#454a53}
 .master-autocomplete{position:relative}
+.master-autocomplete>input[type="text"]{padding-right:36px}
+.master-autocomplete-toggle{position:absolute;top:50%;right:5px;display:grid;width:28px;height:28px;place-items:center;transform:translateY(-50%);border:0;border-radius:5px;background:transparent;color:var(--muted)}
+.master-autocomplete-toggle:hover{background:var(--soft);color:var(--text)}
+.master-autocomplete-toggle::after{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;content:"";transform:translateY(-2px) rotate(45deg)}
 .master-autocomplete-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:4;max-height:220px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 8px 20px rgba(20,24,30,.12)}
 .master-autocomplete-option{display:block;width:100%;padding:7px 9px;border:0;border-radius:5px;background:transparent;color:var(--text);text-align:left;font-size:12px}
 .master-autocomplete-option:hover,.master-autocomplete-option[aria-selected="true"]{background:var(--soft)}
@@ -121,7 +125,8 @@
 .inventory-entry-form>.grid-form{grid-template-columns:repeat(2,minmax(0,1fr))}
 .inventory-entry-form>.grid-form>.span-2{grid-column:1/-1}
 .inventory-entry-form .grid-form{min-width:0}
-.chemical-capacity-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-column:1/-1;gap:15px;min-width:0}
+.inventory-form-section-heading{grid-column:1/-1;margin:4px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700}
+.chemical-package-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:15px;min-width:0}
 .inventory-entry-form label{min-width:0}
 .inventory-entry-form input,.inventory-entry-form select,.inventory-entry-form textarea{min-width:0}
 .inventory-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
@@ -449,11 +454,11 @@ html[data-theme="night"] .inventory-entry-form form[data-chemical-type-locked="t
     text-transform:uppercase;
   }
   .assignment-table tbody td[data-label="Item"],
-  .assignment-table tbody td[data-label="Employee"],
+  .assignment-table tbody td[data-label="Issued to"],
   .assignment-table tbody td[data-label="Remarks"],
   .assignment-table tbody td[data-label="Actions"],
   .assignment-table tbody td.empty{grid-column:1/-1}
-  .assignment-table tbody td[data-label="Employee"],
+  .assignment-table tbody td[data-label="Issued to"],
   .assignment-table tbody td[data-label="Remarks"],
   .assignment-table tbody td[data-label="Actions"],
   .assignment-table tbody td.empty{border-right:0}
@@ -516,6 +521,7 @@ html[data-theme="night"] .inventory-entry-form form[data-chemical-type-locked="t
   .inventory-category-tabs button{text-align:left}
   .inventory-entry-form .form-actions{flex-wrap:wrap}
 }
+@media(max-width:400px){.chemical-package-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-stat{padding:10px 11px}.overview-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.overview-pill{grid-column:2;grid-row:1 / span 2;justify-self:end}.overview-row-value{grid-column:2}.overview-expiry-row .overview-row-value{grid-column:1;grid-row:2;text-align:left}.overview-expiry-row .overview-pill{grid-column:2;grid-row:1 / span 2}}
 @media(max-width:420px){.overview-heading h1{font-size:22px}.overview-stat{align-items:flex-start;flex-direction:column;gap:5px}.overview-stat>strong{font-size:20px}}
 @media(max-width:700px){

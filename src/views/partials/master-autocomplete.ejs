@@ -4,6 +4,8 @@
     <input type="text" id="<%= inputId %>" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
       aria-expanded="false" aria-controls="<%= listId %>" autocomplete="off" placeholder="Search or select…"
       data-master-input="<%= fieldName %>" value="<%= selectedName||'' %>" <%= required?'required':'' %>>
+    <button type="button" class="master-autocomplete-toggle" data-master-toggle
+      aria-label="Show <%= label.toLowerCase() %> options" aria-expanded="false" aria-controls="<%= listId %>"></button>
     <input type="hidden" id="<%= fieldName %>" name="<%= fieldName %>" value="<%= selectedId||'' %>">
     <div class="master-autocomplete-list" id="<%= listId %>" role="listbox" hidden>
       <% options.forEach(option=>{ %>

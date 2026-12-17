@@ -330,6 +330,10 @@ router.post('/inventory/new', requireAuth, requirePermission('INVENTORY_CREATE')
       setFlash(req, 'Enter a valid quantity; count-based stock must use whole numbers.', 'error');
       return redirectWithInventoryDraft(req, res);
     }
+    if (error.message === 'INVALID_CHEMICAL_PRICE') {
+      setFlash(req, 'Enter a valid price per package and select a supported GST percentage.', 'error');
+      return redirectWithInventoryDraft(req, res);
+    }
     if (error.message === 'INVALID_CHEMICAL_MASTER') {
       setFlash(req, 'Select a registered chemical from the suggestions.', 'error');
       return redirectWithInventoryDraft(req, res);

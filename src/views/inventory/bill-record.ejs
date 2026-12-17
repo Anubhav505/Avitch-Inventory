@@ -37,6 +37,9 @@
           <th>Package size</th>
           <th>Containers received</th>
           <th>Total contents</th>
+          <th>Price per package</th>
+          <th>GST</th>
+          <th>Total amount</th>
         </tr>
       </thead>
       <tbody>
@@ -53,6 +56,9 @@
             <td><%= line.package_size_display %></td>
             <td><%= line.quantity_received_display %></td>
             <td><%= line.total_received_display %></td>
+            <td><%= line.unit_price===null?'—':Number(line.unit_price).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></td>
+            <td><%= line.gst_percentage===null?'—':`${Number(line.gst_percentage)}%` %></td>
+            <td><%= line.total_amount===null?'—':Number(line.total_amount).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></td>
           </tr>
         <% }) %>
       </tbody>

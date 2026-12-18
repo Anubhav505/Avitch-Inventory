@@ -17,10 +17,13 @@
             <article class="batch-record-card">
                 <div>
                     <h2>Bill : <%= bill.vendor_bill_no %></h2>
+                    <p class="batch-record-amount">
+                        Total amount:
+                        <strong><%= Number(bill.total_amount).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></strong>
+                    </p>
 
                     <p class="muted">
-                        <%= bill.chemical_count %> chemicals ·
-                        <%= bill.line_count %> receipt lines
+                        <%= bill.chemical_count %> chemicals
                     </p>
 
                     <% if (bill.first_received_date) { %>

@@ -227,6 +227,7 @@ CREATE TABLE inventory_stock_receipts (
   received_by VARCHAR(150) NULL,
   created_by BIGINT UNSIGNED NULL,
   unit_price DECIMAL(12,2) NULL,
+  discount_percentage DECIMAL(5,2) NULL,
   gst_percentage DECIMAL(5,2) NULL,
   total_amount DECIMAL(14,2) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

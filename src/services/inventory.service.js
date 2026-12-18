@@ -88,6 +88,17 @@ function normalizeChemicalUnitPrice(value) {
   return price;
 }
 
+function normalizeChemicalDiscount(value) {
+  const raw = String(value ?? '0').trim();
+  if (!raw) return 0;
+  if (!/^(?:\d{1,3})(?:\.\d{1,2})?$/.test(raw)) throw new Error('INVALID_CHEMICAL_PRICE');
+  const discount = Number(raw);
+  if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    throw new Error('INVALID_CHEMICAL_PRICE');
+  }
+  return discount;
+}
+
 function chemicalDetails(data, chemicalName, existingPackageUnit) {
   const form = String(data.chemical_form || '').toUpperCase();
   if (!form) return null;
@@ -519,17 +530,19 @@ async function billRecords(search) {
   }
 
   const [rows] = await db.query(`
-    SELECT vendor_bill_no,COUNT(*) AS line_count,
-           COUNT(DISTINCT name) AS chemical_count,
-           MIN(received_date) AS first_received_date
+    SELECT vendor_bill_no,COUNT(DISTINCT name) AS chemical_count,
+           MIN(received_date) AS first_received_date,
+           COALESCE(SUM(total_amount),0) AS total_amount
     FROM (
-      SELECT r.vendor_bill_no,COALESCE(c.name,i.name) AS name,r.receipt_date AS received_date
+      SELECT r.vendor_bill_no,COALESCE(c.name,i.name) AS name,r.receipt_date AS received_date,
+             r.total_amount
       FROM inventory_stock_receipts r
       JOIN inventory_items i ON i.id=r.inventory_id
       LEFT JOIN chemical_master c ON c.id=i.chemical_id
       WHERE i.chemical_form IS NOT NULL AND r.vendor_bill_no IS NOT NULL
       UNION ALL
-      SELECT i.vendor_bill_no,COALESCE(c.name,i.name) AS name,i.received_date
+      SELECT i.vendor_bill_no,COALESCE(c.name,i.name) AS name,i.received_date,
+             NULL AS total_amount
       FROM inventory_items i
       LEFT JOIN chemical_master c ON c.id=i.chemical_id
       WHERE i.chemical_form IS NOT NULL AND i.vendor_bill_no IS NOT NULL
@@ -556,7 +569,7 @@ async function billRecord(billNumber) {
            i.make_grade,i.manufacturer,i.expiry_date,i.location,
            i.unit,r.package_count,r.package_capacity,r.measurement_unit,
            r.packaging_type,r.received_quantity AS quantity_received,
-           r.unit_price,r.gst_percentage,r.total_amount
+           r.unit_price,r.discount_percentage,r.gst_percentage,r.total_amount
     FROM inventory_stock_receipts r
     JOIN inventory_items i ON i.id=r.inventory_id
     LEFT JOIN chemical_master c ON c.id=i.chemical_id
@@ -580,7 +593,7 @@ async function billRecord(billNumber) {
              FROM inventory_transactions t
              WHERE t.inventory_id=i.id AND t.action='ADD'
            ),i.quantity) AS quantity_received,
-           NULL AS unit_price,NULL AS gst_percentage,NULL AS total_amount
+           NULL AS unit_price,NULL AS discount_percentage,NULL AS gst_percentage,NULL AS total_amount
     FROM inventory_items i
     LEFT JOIN chemical_master c ON c.id=i.chemical_id
     LEFT JOIN vendor_master v ON v.id=i.vendor_id
@@ -595,6 +608,10 @@ async function billRecord(billNumber) {
 
   return {
     bill_number: bill,
+    total_amount: lines.reduce(
+      (total, line) => total + (line.total_amount === null ? 0 : Math.round(Number(line.total_amount) * 100)),
+      0
+    ) / 100,
     lines: lines.map(line => {
       const stockUnit = normalizeUnit(line.unit);
       const containerUnit = normalizeUnit(line.measurement_unit);
@@ -678,6 +695,7 @@ async function create(data, user) {
     const packageCountRaw = String(data.package_count ?? data.quantity ?? '').trim();
     const quantityPerPackage = chemical ? chemical.capacity : null;
     const unitPrice = chemical ? normalizeChemicalUnitPrice(data.unit_price) : null;
+    const discountPercentage = chemical ? normalizeChemicalDiscount(data.discount_percentage) : null;
     const gstPercentage = chemical ? Number(data.gst_percentage) : null;
     if (chemical && ![0, 5, 12, 18, 28].includes(gstPercentage)) {
       throw new Error('INVALID_CHEMICAL_PRICE');
@@ -689,7 +707,9 @@ async function create(data, user) {
     if (chemical) {
       packageCount = normalizeStockQuantity(packageCountRaw, true);
       if (!Number.isInteger(packageCount)) throw new Error('INVALID_QUANTITY');
-      const subtotalCents = Math.round(unitPrice * 100) * packageCount;
+      const unitPriceCents = Math.round(unitPrice * 100);
+      const discountedUnitCents = Math.round(unitPriceCents * (100 - discountPercentage) / 100);
+      const subtotalCents = discountedUnitCents * packageCount;
       const gstCents = Math.round(subtotalCents * gstPercentage / 100);
       if (
         !Number.isSafeInteger(subtotalCents) || !Number.isSafeInteger(gstCents) ||
@@ -844,13 +864,13 @@ async function create(data, user) {
         INSERT INTO inventory_stock_receipts(
           inventory_id,package_count,package_capacity,measurement_unit,received_quantity,
           packaging_type,receipt_date,vendor_id,vendor_bill_no,received_by,created_by,
-          unit_price,gst_percentage,total_amount
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          unit_price,discount_percentage,gst_percentage,total_amount
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `, [
         inventoryId, packageCount, chemical.capacity, chemical.unit, quantity,
         chemical.packageUnit, receivedDate || null, vendorMaster?.id || null,
         vendorBillNo || null, receivedBy || null, user.id,
-        unitPrice, gstPercentage, totalAmount
+        unitPrice, discountPercentage, gstPercentage, totalAmount
       ]);
       receiptId = receipt.insertId;
     }

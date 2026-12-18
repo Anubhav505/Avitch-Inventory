@@ -15,9 +15,15 @@
       <h2>Bill : <%= record.bill_number %></h2>
       <p class="print-only"><%= record.lines.length %> chemical receipt lines</p>
     </div>
-    <div class="batch-record-reference print-only">
-      <span>Vendor</span>
-      <strong><%= [...new Set(record.lines.map(line=>line.vendor_name).filter(Boolean))].join(', ') || 'Not recorded' %></strong>
+    <div class="batch-record-reference">
+      <div class="batch-record-total">
+        <span>Total bill amount</span>
+        <strong><%= Number(record.total_amount).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></strong>
+      </div>
+      <div class="print-only">
+        <span>Vendor</span>
+        <strong><%= [...new Set(record.lines.map(line=>line.vendor_name).filter(Boolean))].join(', ') || 'Not recorded' %></strong>
+      </div>
     </div>
   </header>
 
@@ -38,6 +44,7 @@
           <th>Containers received</th>
           <th>Total contents</th>
           <th>Price per package</th>
+          <th>Discount</th>
           <th>GST</th>
           <th>Total amount</th>
         </tr>
@@ -57,6 +64,7 @@
             <td><%= line.quantity_received_display %></td>
             <td><%= line.total_received_display %></td>
             <td><%= line.unit_price===null?'—':Number(line.unit_price).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></td>
+            <td><%= line.discount_percentage===null?'—':`${Number(line.discount_percentage)}%` %></td>
             <td><%= line.gst_percentage===null?'—':`${Number(line.gst_percentage)}%` %></td>
             <td><%= line.total_amount===null?'—':Number(line.total_amount).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></td>
           </tr>

@@ -129,6 +129,7 @@ change:
 ```sql
 ALTER TABLE inventory_stock_receipts
   ADD COLUMN unit_price DECIMAL(12,2) NULL,
+  ADD COLUMN discount_percentage DECIMAL(5,2) NULL,
   ADD COLUMN gst_percentage DECIMAL(5,2) NULL,
   ADD COLUMN total_amount DECIMAL(14,2) NULL;
 ```

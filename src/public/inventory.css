@@ -149,6 +149,8 @@
 .batch-record-card:last-child{border-bottom:0}
 .batch-record-card h2{margin:3px 0;font-size:14px}
 .batch-record-card p{font-size:11px}
+.batch-record-card .batch-record-amount{margin:4px 0;color:var(--text);font-size:13px}
+.batch-record-amount strong{font-weight:700}
 .batch-record-card small{display:block;margin-top:4px;font-size:10px}
 .batch-record{padding:24px}
 .batch-record .print-only{display:none!important}
@@ -159,6 +161,8 @@
 .batch-record-reference{text-align:right}
 .batch-record-reference span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
 .batch-record-reference strong{font-size:11px;overflow-wrap:anywhere}
+.batch-record-total{margin-bottom:10px}
+.batch-record-total strong{font-size:18px}
 .batch-record h3{margin:0 0 8px;font-size:13px}
 .batch-record-table-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .batch-record-lines{width:100%;min-width:1500px;table-layout:auto}

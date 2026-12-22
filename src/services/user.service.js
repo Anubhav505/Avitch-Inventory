@@ -117,17 +117,18 @@ async function update(id, data, actor) {
 
     await conn.query('DELETE FROM user_permissions WHERE user_id=?', [id]);
     if (target.role_name !== 'Administrator') {
-      const selected = Array.isArray(data.master_permissions)
-        ? data.master_permissions
-        : data.master_permissions ? [data.master_permissions] : [];
-      const masterCodes = new Set([
+      const selected = ['master_permissions', 'activity_permissions'].flatMap(field =>
+        Array.isArray(data[field]) ? data[field] : data[field] ? [data[field]] : []
+      );
+      const assignableCodes = new Set([
         'CHEMICAL_MASTER_ACCESS',
         'VENDOR_MASTER_ACCESS',
         'GLASSWARE_MASTER_ACCESS',
-        'EQUIPMENT_MASTER_ACCESS'
+        'EQUIPMENT_MASTER_ACCESS',
+        'INVENTORY_HISTORY_VIEW'
       ]);
       for (const code of selected) {
-        if (!masterCodes.has(code)) continue;
+        if (!assignableCodes.has(code)) continue;
         await conn.query(`
           INSERT IGNORE INTO user_permissions(user_id,permission_id)
           SELECT ?,p.id FROM permissions p WHERE p.code=?

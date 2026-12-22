@@ -59,7 +59,7 @@ function displayTime(value) {
 
 <nav class="activity-tabs" aria-label="Activity record type">
   <a href="<%= viewUrl('history') %>" <%= filters.view==='history'?'aria-current="page"':'' %>>History</a>
-  <a href="<%= viewUrl('audit') %>" <%= filters.view==='audit'?'aria-current="page"':'' %>>Audit</a>
+  <% if(canAudit){ %><a href="<%= viewUrl('audit') %>" <%= filters.view==='audit'?'aria-current="page"':'' %>>Audit</a><% } %>
 </nav>
 
 <% if(errors.length){ %>

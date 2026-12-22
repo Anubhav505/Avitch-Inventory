@@ -554,7 +554,13 @@ async function billRecords(search) {
     GROUP BY vendor_bill_no
     ORDER BY vendor_bill_no ASC
   `, params);
-  return rows;
+  return rows.map(row => {
+    const totalAmount = Number(row.total_amount);
+    return {
+      ...row,
+      total_amount: Number.isFinite(totalAmount) ? totalAmount : 0
+    };
+  });
 }
 
 async function billRecord(billNumber) {
@@ -608,10 +614,10 @@ async function billRecord(billNumber) {
 
   return {
     bill_number: bill,
-    total_amount: lines.reduce(
-      (total, line) => total + (line.total_amount === null ? 0 : Math.round(Number(line.total_amount) * 100)),
-      0
-    ) / 100,
+    total_amount: lines.reduce((total, line) => {
+      const amount = line.total_amount == null ? 0 : Number(line.total_amount);
+      return total + (Number.isFinite(amount) ? Math.round(amount * 100) : 0);
+    }, 0) / 100,
     lines: lines.map(line => {
       const stockUnit = normalizeUnit(line.unit);
       const containerUnit = normalizeUnit(line.measurement_unit);

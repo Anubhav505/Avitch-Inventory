@@ -1,3 +1,6 @@
+<% const canViewActivityHistory =
+  (user.role_name === 'Administrator' && user.permissions.includes('AUDIT_VIEW')) ||
+  user.permissions.includes('INVENTORY_HISTORY_VIEW'); %>
 <div class="page-head inventory-page-head"><h1>Inventory</h1></div>
 <form class="toolbar" method="get">
   <input name="q" value="<%= query %>" placeholder="Search stock, batch, vendor or name…">
@@ -76,7 +79,7 @@
             <% } %>
           </td>
           <td class="actions" data-label="Actions">
-            <% if(user.role_name==='Administrator'&&user.permissions.includes('AUDIT_VIEW')){ %><a href="/inventory/<%= i.id %>/history">History</a><% } %>
+            <% if(canViewActivityHistory){ %><a href="/inventory/<%= i.id %>/history">History</a><% } %>
           </td>
         </tr>
       <% }) %>

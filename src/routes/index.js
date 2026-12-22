@@ -15,6 +15,10 @@ const { loginLimiter } = require('../middleware/security');
 const setFlash = (req, msg, type = 'success') => {
   req.session.flash = { msg, type };
 };
+const canViewAudit = user =>
+  user.role_name === 'Administrator' && user.permissions.includes('AUDIT_VIEW');
+const canViewActivityHistory = user =>
+  canViewAudit(user) || user.permissions.includes('INVENTORY_HISTORY_VIEW');
 const redirectWithInventoryDraft = (req, res) => {
   const draft = { ...req.body };
   delete draft._csrf;
@@ -393,7 +397,7 @@ router.get('/inventory/:id/history', requireAuth, requirePermission('INVENTORY_V
       return res.status(404).render('errors/404', { title: 'Not found' });
     }
 
-    if (req.session.user.role_name !== 'Administrator' || !req.session.user.permissions.includes('AUDIT_VIEW')) {
+    if (!canViewActivityHistory(req.session.user)) {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
     res.redirect(`/activity-history?inventory_id=${encodeURIComponent(item.id)}`);
@@ -402,16 +406,27 @@ router.get('/inventory/:id/history', requireAuth, requirePermission('INVENTORY_V
   }
 });
 
-router.get('/activity-history', requireAuth, requireAdmin, requirePermission('AUDIT_VIEW'), async (req, res, next) => {
+router.get('/activity-history', requireAuth, async (req, res, next) => {
+  const canAudit = canViewAudit(req.session.user);
+  if (!canAudit && !req.session.user.permissions.includes('INVENTORY_HISTORY_VIEW')) {
+    return res.status(403).render('errors/403', { title: 'Access denied' });
+  }
+  if (!canAudit && req.query.view === 'audit') {
+    return res.status(403).render('errors/403', { title: 'Access denied' });
+  }
   try {
-    const data = await activity.list(req.query);
-    res.render('dashboard/activity', { title: 'Activity & History', ...data });
+    const query = canAudit ? req.query : { ...req.query, view: 'history' };
+    const data = await activity.list(query);
+    res.render('dashboard/activity', { title: 'Activity & History', canAudit, ...data });
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/history', requireAuth, requireAdmin, requirePermission('AUDIT_VIEW'), (req, res) => {
+router.get('/history', requireAuth, (req, res) => {
+  if (!canViewActivityHistory(req.session.user)) {
+    return res.status(403).render('errors/403', { title: 'Access denied' });
+  }
   res.redirect('/activity-history');
 });
 

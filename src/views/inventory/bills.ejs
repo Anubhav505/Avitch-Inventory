@@ -19,7 +19,7 @@
                     <h2>Bill : <%= bill.vendor_bill_no %></h2>
                     <p class="batch-record-amount">
                         Total amount:
-                        <strong><%= Number(bill.total_amount).toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></strong>
+                        <strong><%= bill.total_amount.toLocaleString('en-IN',{style:'currency',currency:'INR'}) %></strong>
                     </p>
 
                     <p class="muted">

@@ -315,6 +315,7 @@ INSERT INTO permissions(code,name,description) VALUES
 ('USERS_MANAGE','Manage users','Administrator-only user management'),
 ('ROLES_MANAGE','Manage roles','Administrator-only role/permission management'),
 ('AUDIT_VIEW','View audit logs','Administrator-only system audit history'),
+('INVENTORY_HISTORY_VIEW','View inventory activity and history','View inventory history without system audit records'),
 ('CHEMICAL_MASTER_ACCESS','Access chemical master','Access chemical master pages'),
 ('VENDOR_MASTER_ACCESS','Access vendor master','Access vendor master pages'),
 ('GLASSWARE_MASTER_ACCESS','Access glassware master','Access glassware master pages'),

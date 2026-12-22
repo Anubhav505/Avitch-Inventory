@@ -166,6 +166,30 @@ html[data-theme="night"] .tag {
   color: #c9d2df;
 }
 
+html[data-theme="night"] .activity-category,
+html[data-theme="night"] .activity-row-icon {
+  background: #303844;
+  color: #c9d2df;
+}
+
+html[data-theme="night"] .activity-category.inventory,
+html[data-theme="night"] .activity-row-icon.inventory {
+  background: #20362d;
+  color: #a9d8b8;
+}
+
+html[data-theme="night"] .activity-category.administrative,
+html[data-theme="night"] .activity-row-icon.administrative {
+  background: #292f42;
+  color: #b7c1e8;
+}
+
+html[data-theme="night"] .activity-category.system,
+html[data-theme="night"] .activity-row-icon.system {
+  background: #3a3425;
+  color: #dfc681;
+}
+
 html[data-theme="night"] .actions a,
 html[data-theme="night"] .link,
 html[data-theme="night"] .purchase-details summary {

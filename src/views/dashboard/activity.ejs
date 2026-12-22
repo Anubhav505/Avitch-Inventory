@@ -47,6 +47,23 @@ function viewUrl(view) {
 function displayTime(value) {
   return String(value || '').replace('T', ' ').replace(/\.\d+Z?$/, '');
 }
+function displayQuantity(quantity, unit) {
+  if (quantity == null) return '';
+  const number = Number(quantity);
+  if (!Number.isFinite(number)) return String(quantity);
+  let label = String(unit || '').trim();
+  if (label) {
+    const measurementUnits = new Set(['ml','l','kg','g','mg','piece','pieces','pc','pcs','unit','units','item','items','ea','each']);
+    if (!measurementUnits.has(label.toLowerCase()) && number === 1) {
+      label = label;
+    } else if (!measurementUnits.has(label.toLowerCase()) && number !== 1) {
+      const lower = label.toLowerCase();
+      if (lower === 'box') label = 'Boxes';
+      else if (!lower.endsWith('s')) label = `${label}s`;
+    }
+  }
+  return `${number.toLocaleString()}${label ? ` ${label}` : ''}`;
+}
 %>
 <% const categories = filters.view === 'audit'
   ? ['Inventory', 'Administrative', 'System']
@@ -132,7 +149,7 @@ function displayTime(value) {
     <table class="activity-table">
       <thead><tr>
         <th>Date &amp; time</th><th>Category</th><th>Activity</th><th>Item / record</th>
-        <th>Quantity</th><th>Affected user</th><th>Performed by</th><th>Details</th>
+        <th>Assigned to</th><th>Assigned by</th><th>Quantity</th><th>Details</th>
       </tr></thead>
       <tbody>
       <% if(!rows.length){ %>
@@ -153,9 +170,9 @@ function displayTime(value) {
           <td class="activity-record">
             <strong><%= row.record_name || '—' %></strong>
           </td>
-          <td class="activity-quantity"><% if(row.quantity!=null){ %><%= row.quantity %> <%= row.unit || '' %><% } %></td>
           <td><%= row.affected_user || '' %></td>
           <td><%= row.actor_name || 'System' %></td>
+          <td class="activity-quantity"><%= displayQuantity(row.quantity, row.unit) %></td>
           <td class="activity-details">
             <% if(details.length){ %>
               <details>

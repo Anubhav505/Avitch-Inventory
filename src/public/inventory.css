@@ -253,7 +253,7 @@
 .activity-table{min-width:1100px}
 .activity-table th{padding-top:13px;padding-bottom:13px;white-space:nowrap}
 .activity-table td{height:61px;padding-top:12px;padding-bottom:12px}
-.activity-time{min-width:145px;color:#565c66;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.activity-time{min-width:145px;color:var(--text);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .activity-category{display:inline-flex;padding:5px 9px;border-radius:999px;background:#f0f2f4;color:#565b63;font-size:10px;font-weight:700;white-space:nowrap}
 .activity-category.inventory{background:#eaf7ef;color:var(--green)}
 .activity-category.administrative{background:#eef1fb;color:#4554a4}

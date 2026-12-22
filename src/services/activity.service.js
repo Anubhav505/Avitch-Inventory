@@ -21,8 +21,20 @@ const ACTIVITY_SQL = `
       ELSE 'Inventory activity'
     END AS activity,
     i.name AS record_name,
-    t.quantity,
-    t.unit,
+    CASE
+      WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+        AND t.action='ADD'
+        AND CAST(JSON_UNQUOTE(JSON_EXTRACT(t.details,'$.package_count')) AS DECIMAL(12,3))>0
+      THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(t.details,'$.package_count')) AS DECIMAL(12,3))
+      WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+        AND i.container_capacity>0
+      THEN CAST(ROUND(t.quantity/i.container_capacity,3) AS DECIMAL(12,3))
+      ELSE t.quantity
+    END AS quantity,
+    CASE
+      WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL THEN i.packaging_type
+      ELSE t.unit
+    END AS unit,
     COALESCE(e.name, affected_user.name) AS affected_user,
     COALESCE(actor.name, 'Deleted user') AS actor_name,
     t.details,
@@ -55,14 +67,42 @@ const ACTIVITY_SQL = `
     COALESCE(entity_user.name, JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.name')),
       chemical.name, vendor.name, employee.name, audit_inventory.name,
       JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.username')), a.entity_type) AS record_name,
-    CASE WHEN a.action IN (
-      'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
-      'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
-    ) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.quantity')) AS DECIMAL(12,3)) END AS quantity,
-    CASE WHEN a.action IN (
-      'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
-      'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
-    ) THEN JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.unit')) END AS unit,
+    CASE
+      WHEN audit_inventory.chemical_form IS NOT NULL
+        AND audit_inventory.packaging_type IS NOT NULL
+        AND a.action='INVENTORY_RESTOCKED'
+        AND CAST(JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.package_count')) AS DECIMAL(12,3))>0
+      THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.package_count')) AS DECIMAL(12,3))
+      WHEN audit_inventory.chemical_form IS NOT NULL
+        AND audit_inventory.packaging_type IS NOT NULL
+        AND audit_inventory.container_capacity>0
+        AND a.action IN (
+          'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED',
+          'INVENTORY_ADJUSTED','INVENTORY_DISPOSED'
+        )
+      THEN CAST(ROUND(
+        CAST(JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.quantity')) AS DECIMAL(12,3))
+        /audit_inventory.container_capacity,
+        3
+      ) AS DECIMAL(12,3))
+      WHEN a.action IN (
+        'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
+        'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
+      ) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.quantity')) AS DECIMAL(12,3))
+    END AS quantity,
+    CASE
+      WHEN audit_inventory.chemical_form IS NOT NULL
+        AND audit_inventory.packaging_type IS NOT NULL
+        AND a.action IN (
+          'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
+          'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
+        )
+      THEN audit_inventory.packaging_type
+      WHEN a.action IN (
+        'INVENTORY_RESTOCKED','INVENTORY_ADJUSTED','INVENTORY_DISPOSED',
+        'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
+      ) THEN JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.unit'))
+    END AS unit,
     CASE WHEN a.entity_type IN ('users','employees') THEN COALESCE(
       entity_user.name, employee.name, JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.name'))
     ) END AS affected_user,

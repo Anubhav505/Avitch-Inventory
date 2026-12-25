@@ -100,7 +100,7 @@
           <% if(canViewActivityHistory){ %><a class="overview-row overview-activity-row" href="/inventory/<%= activity.inventory_id %>/history"><% } else { %><div class="overview-row overview-activity-row"><% } %>
             <span class="activity-mark <%= activity.action.toLowerCase() %>"></span>
             <span class="overview-row-main"><strong><%= labels[activity.action]||activity.action %> · <%= activity.item_name %></strong><small><% if(activity.employee_name){ %><%= activity.employee_name %> · <% } %>by <%= activity.actor_name %> · <%= activity.created_at %></small></span>
-            <span class="overview-row-value"><strong><%= activity.quantity===null?'—':Number(activity.quantity).toLocaleString() %> <%= activity.unit||'' %></strong></span>
+            <span class="overview-row-value"><strong><%= activity.quantity===null?'—':Number(activity.quantity).toLocaleString() %> <%= activity.unit||'' %></strong><% if(activity.container_capacity&&activity.container_unit){ %><small>(<%= Number(activity.container_capacity).toLocaleString() %> <%= activity.container_unit %> each)</small><% } %></span>
           <% if(canViewActivityHistory){ %></a><% } else { %></div><% } %>
         <% }) %>
       </div>

@@ -47,16 +47,15 @@ function viewUrl(view) {
 function displayTime(value) {
   return String(value || '').replace('T', ' ').replace(/\.\d+Z?$/, '');
 }
-function displayQuantity(quantity, unit) {
+function displayQuantity(quantity, unit, capacity, capacityUnit) {
   if (quantity == null) return '';
   const number = Number(quantity);
   if (!Number.isFinite(number)) return String(quantity);
   let label = String(unit || '').trim();
   if (label) {
     const measurementUnits = new Set(['ml','l','kg','g','mg','piece','pieces','pc','pcs','unit','units','item','items','ea','each']);
-    if (!measurementUnits.has(label.toLowerCase()) && number === 1) {
-      label = label;
-    } else if (!measurementUnits.has(label.toLowerCase()) && number !== 1) {
+    const isPackaging = Number(capacity) > 0 && Boolean(capacityUnit);
+    if ((!measurementUnits.has(label.toLowerCase()) || isPackaging) && number !== 1) {
       const lower = label.toLowerCase();
       if (lower === 'box') label = 'Boxes';
       else if (!lower.endsWith('s')) label = `${label}s`;
@@ -172,7 +171,10 @@ function displayQuantity(quantity, unit) {
           </td>
           <td><%= row.affected_user || '' %></td>
           <td><%= row.actor_name || 'System' %></td>
-          <td class="activity-quantity"><%= displayQuantity(row.quantity, row.unit) %></td>
+          <td class="activity-quantity">
+            <%= displayQuantity(row.quantity, row.unit, row.container_capacity, row.container_unit) %>
+            <% if(Number(row.container_capacity)>0&&row.container_unit){ %><small class="muted">(<%= Number(row.container_capacity).toLocaleString() %> <%= row.container_unit %> each)</small><% } %>
+          </td>
           <td class="activity-details">
             <% if(details.length){ %>
               <details>

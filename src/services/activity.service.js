@@ -35,6 +35,10 @@ const ACTIVITY_SQL = `
       WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL THEN i.packaging_type
       ELSE t.unit
     END AS unit,
+    CASE WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+      THEN i.container_capacity END AS container_capacity,
+    CASE WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+      THEN i.container_unit END AS container_unit,
     COALESCE(e.name, affected_user.name) AS affected_user,
     COALESCE(actor.name, 'Deleted user') AS actor_name,
     t.details,
@@ -103,6 +107,10 @@ const ACTIVITY_SQL = `
         'INVENTORY_ASSIGNED','INVENTORY_CONSUMED','INVENTORY_RETURNED'
       ) THEN JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.unit'))
     END AS unit,
+    CASE WHEN audit_inventory.chemical_form IS NOT NULL AND audit_inventory.packaging_type IS NOT NULL
+      THEN audit_inventory.container_capacity END AS container_capacity,
+    CASE WHEN audit_inventory.chemical_form IS NOT NULL AND audit_inventory.packaging_type IS NOT NULL
+      THEN audit_inventory.container_unit END AS container_unit,
     CASE WHEN a.entity_type IN ('users','employees') THEN COALESCE(
       entity_user.name, employee.name, JSON_UNQUOTE(JSON_EXTRACT(a.details,'$.name'))
     ) END AS affected_user,

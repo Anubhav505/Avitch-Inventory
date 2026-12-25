@@ -6,16 +6,19 @@
 </div>
 <section class="card assignments-table-card">
   <table class="assignment-table">
-    <thead><tr><th>Item</th><th>Quantity issued</th><th>Issue date</th><th>Issued by</th><th>Issued to</th><th>Remarks</th></tr></thead>
+    <thead><tr><th>Item</th><th>Quantity issued</th><th>Issue date</th><th>Issued to</th><th>Issued by</th><th>Remarks</th></tr></thead>
     <tbody>
       <% if(!rows.length){ %><tr><td colspan="6" class="empty">No assignments yet.</td></tr><% } %>
       <% rows.forEach(r=>{ %>
         <tr>
           <td data-label="Item"><strong><%= r.item_name %></strong><small><% if(r.serial_number){ %>Serial: <%= r.serial_number %><% } %><% if(r.chemical_form){ %><%= r.serial_number?' · ':'' %><%= r.chemical_form.toLowerCase() %> · bill <%= r.vendor_bill_no||'—' %> · expires <%= r.expiry_date||'—' %><% } %></small></td>
-          <td data-label="Quantity issued"><%= Number(r.quantity).toLocaleString() %> <%= r.unit %></td>
+          <td data-label="Quantity issued">
+            <%= Number(r.issued_quantity).toLocaleString() %> <%= Number(r.issued_quantity)===1?r.issued_unit:r.issued_unit_plural %>
+            <% if(r.chemical_form&&r.container_capacity&&r.container_unit){ %><small>(<%= Number(r.container_capacity).toLocaleString() %> <%= r.container_unit %> each)</small><% } %>
+          </td>
           <td data-label="Issue date"><%= r.assigned_at %></td>
-          <td data-label="Issued by"><%= r.assigned_by_name %></td>
           <td data-label="Issued to"><strong><%= r.employee_name||'Deleted employee' %></strong><small><%= r.employee_code||'—' %></small></td>
+          <td data-label="Issued by"><%= r.assigned_by_name %></td>
           <td data-label="Remarks"><%= r.remarks||'—' %></td>
         </tr>
       <% }) %>

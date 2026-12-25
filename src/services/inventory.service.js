@@ -465,7 +465,7 @@ async function assignableItems() {
              ELSE i.quantity
            END AS assignable_quantity,
            i.unit,i.item_type,i.chemical_form,
-           i.batch_number,i.container_capacity,i.container_unit,i.category,
+           i.batch_number,i.container_capacity,i.container_unit,i.packaging_type,i.category,
            i.glassware_master_id,i.glassware_type,i.capacity,i.capacity_unit,i.material,
            i.equipment_master_id,i.equipment_type,i.model_number,
            COALESCE(v.name,i.vendor_name) AS vendor_name
@@ -943,6 +943,8 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
   let assignmentId;
   let item;
   let quantity;
+  let issuedQuantity;
+  let issuedUnit;
 
   try {
     await conn.beginTransaction();
@@ -971,11 +973,15 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
         throw new Error('INVALID_QUANTITY');
       }
       quantity = Number(convertedQuantity.toFixed(3));
+      issuedQuantity = enteredQuantity;
+      issuedUnit = item.packaging_type || 'package';
     } else {
       if (requiresWholeQuantity(item.item_type, item.unit) && !Number.isInteger(enteredQuantity)) {
         throw new Error('INVALID_QUANTITY');
       }
       quantity = enteredQuantity;
+      issuedQuantity = enteredQuantity;
+      issuedUnit = item.unit;
     }
     if (item.status !== 'AVAILABLE' || item.expired || Number(item.quantity) < quantity) {
       throw new Error('INSUFFICIENT');
@@ -1003,8 +1009,7 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
         container_capacity,container_unit,assigned_by
       ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
     `, [
-      id, employeeId, assignmentRemarks || null, quantity,
-      item.chemical_form ? (item.container_unit || item.unit) : item.unit,
+      id, employeeId, assignmentRemarks || null, issuedQuantity, issuedUnit,
       item.chemical_form, item.batch_number,
       item.expiry_date, item.container_capacity, item.container_unit, actor.id
     ]);
@@ -1054,6 +1059,7 @@ async function assignments(user, employeeId) {
   }
   const [rows] = await db.query(`
     SELECT a.*,i.name AS item_name,i.serial_number,i.item_type,i.location,
+           i.packaging_type,
            CONCAT_WS(', ',NULLIF(i.vendor_bill_no,''),(
              SELECT GROUP_CONCAT(DISTINCT r.vendor_bill_no ORDER BY r.vendor_bill_no SEPARATOR ', ')
              FROM inventory_stock_receipts r
@@ -1071,12 +1077,31 @@ async function assignments(user, employeeId) {
     ${employeeFilter}
     ORDER BY a.assigned_at DESC,a.id DESC
   `, params);
-  return rows;
+  return rows.map(row => {
+    const isLegacyChemicalAssignment = row.chemical_form &&
+      row.unit === row.container_unit &&
+      Number(row.container_capacity) > 0;
+    const issuedUnit = row.chemical_form
+      ? (row.packaging_type || row.unit || 'package')
+      : row.unit;
+    const issuedQuantity = isLegacyChemicalAssignment
+      ? Number((Number(row.quantity) / Number(row.container_capacity)).toFixed(3))
+      : Number(row.quantity);
+    return {
+      ...row,
+      issued_quantity: issuedQuantity,
+      issued_unit: issuedUnit,
+      issued_unit_plural: row.chemical_form
+        ? pluralPackagingType(issuedUnit)
+        : issuedUnit
+    };
+  });
 }
 
 async function transactions(user) {
   const [rows] = await db.query(`
-    SELECT t.*,i.name AS item_name,
+    SELECT t.*,i.name AS item_name,i.chemical_form,i.packaging_type,
+           i.container_capacity,i.container_unit,
            COALESCE(actor.name,'Deleted user') AS actor_name,COALESCE(e.name,u.name) AS affected_user
     FROM inventory_transactions t
     JOIN inventory_items i ON i.id=t.inventory_id
@@ -1093,7 +1118,8 @@ async function transactionsForItem(user, inventoryId) {
   if (!item) throw new Error('NOT_FOUND');
 
   const [rows] = await db.query(`
-    SELECT t.*,i.name AS item_name,
+    SELECT t.*,i.name AS item_name,i.chemical_form,i.packaging_type,
+           i.container_capacity,i.container_unit,
            COALESCE(actor.name,'Deleted user') AS actor_name,COALESCE(e.name,u.name) AS affected_user
     FROM inventory_transactions t
     JOIN inventory_items i ON i.id=t.inventory_id

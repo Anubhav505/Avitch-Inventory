@@ -67,7 +67,18 @@ async function dashboard() {
   `);
 
   const [recentActivity] = await db.query(`
-    SELECT t.id,t.action,t.quantity,t.unit,t.created_at,t.details,
+    SELECT t.id,t.action,
+           CASE WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+                    AND i.container_capacity>0
+             THEN ROUND(t.quantity/i.container_capacity,3)
+             ELSE t.quantity
+           END AS quantity,
+           CASE WHEN i.chemical_form IS NOT NULL AND i.packaging_type IS NOT NULL
+             THEN i.packaging_type
+             ELSE t.unit
+           END AS unit,
+           i.container_capacity,i.container_unit,
+           t.created_at,t.details,
            i.id AS inventory_id,i.name AS item_name,
            COALESCE(e.name,u.name) AS employee_name,
            COALESCE(actor.name,'Deleted user') AS actor_name

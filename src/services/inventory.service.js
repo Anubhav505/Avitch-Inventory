@@ -1101,7 +1101,7 @@ async function editAssignment(id, rawQuantity, remarks, reason, actor) {
     if (!itemRows.length) throw new Error('NOT_FOUND');
     const item = itemRows[0];
 
-    if (!['AVAILABLE', 'ASSIGNED'].includes(item.status)) {
+    if (!['AVAILABLE', 'ASSIGNED'].includes(item.status) || item.expired) {
       throw new Error('INVENTORY_STATUS_BLOCKS_CORRECTION');
     }
 

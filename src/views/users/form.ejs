@@ -65,6 +65,10 @@
                             <input type="checkbox" name="activity_permissions" value="INVENTORY_HISTORY_VIEW" <%= person.permissions.includes('INVENTORY_HISTORY_VIEW') ? 'checked' : '' %>>
                             Activity &amp; History (inventory history only)
                         </label>
+                        <label>
+                            <input type="checkbox" name="activity_permissions" value="ASSIGNMENT_EDIT" <%= person.permissions.includes('ASSIGNMENT_EDIT') ? 'checked' : '' %>>
+                            Correct inventory assignments
+                        </label>
                     </div>
                     <small class="muted">Audit records remain available to administrators only.</small>
                 </fieldset>

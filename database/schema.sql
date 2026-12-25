@@ -311,6 +311,7 @@ INSERT INTO permissions(code,name,description) VALUES
 ('INVENTORY_UPDATE','Update inventory','Edit inventory records'),
 ('INVENTORY_DELETE','Retire inventory','Retire inventory without destroying history'),
 ('ASSIGNMENT_CREATE','Assign inventory','Issue inventory to employees'),
+('ASSIGNMENT_EDIT','Correct assignments','Correct issued quantities and remarks with audit history'),
 ('USERS_VIEW','View users','Administrator-only user administration'),
 ('USERS_MANAGE','Manage users','Administrator-only user management'),
 ('ROLES_MANAGE','Manage roles','Administrator-only role/permission management'),

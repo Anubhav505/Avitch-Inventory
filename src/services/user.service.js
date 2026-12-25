@@ -125,7 +125,8 @@ async function update(id, data, actor) {
         'VENDOR_MASTER_ACCESS',
         'GLASSWARE_MASTER_ACCESS',
         'EQUIPMENT_MASTER_ACCESS',
-        'INVENTORY_HISTORY_VIEW'
+        'INVENTORY_HISTORY_VIEW',
+        'ASSIGNMENT_EDIT'
       ]);
       for (const code of selected) {
         if (!assignableCodes.has(code)) continue;

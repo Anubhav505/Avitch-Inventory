@@ -433,7 +433,8 @@ router.get('/history', requireAuth, (req, res) => {
 router.get('/assignments', requireAuth, async (req, res, next) => {
   try {
     if (!['Administrator', 'Inventory User'].includes(req.session.user.role_name) ||
-        !req.session.user.permissions.includes('ASSIGNMENT_CREATE')) {
+        !req.session.user.permissions.includes('ASSIGNMENT_CREATE') &&
+        !req.session.user.permissions.includes('ASSIGNMENT_EDIT')) {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
     res.render('assignments/index', {

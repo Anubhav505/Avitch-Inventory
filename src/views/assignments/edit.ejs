@@ -1,0 +1,50 @@
+<div class="page-head assignment-form-head">
+  <div>
+    <h1>Correct assignment</h1>
+    <p class="muted">Update the issued quantity. Available inventory will be adjusted automatically.</p>
+  </div>
+  <a class="secondary button" href="/assignments">Back</a>
+</div>
+
+<section class="card form-card assignment-form-card">
+  <div class="assignment-selection-summary">
+    <p><strong>Item:</strong> <%= row.item_name %></p>
+    <p><strong>Issued to:</strong> <%= row.employee_name || 'Deleted employee' %> (<%= row.employee_code || '—' %>)</p>
+    <p><strong>Current issued quantity:</strong>
+      <%= Number(row.issued_quantity).toLocaleString() %> <%= Number(row.issued_quantity)===1?row.issued_unit:(row.chemical_form?(String(row.issued_unit).toLowerCase()==='box'?'boxes':String(row.issued_unit).toLowerCase()+'s'):row.issued_unit) %>
+    </p>
+    <% if(row.chemical_form && row.container_capacity && row.container_unit){ %>
+      <p><strong>Package size:</strong> <%= Number(row.container_capacity).toLocaleString() %> <%= row.container_unit %> each · batch <%= row.batch_number || '—' %></p>
+    <% } %>
+  </div>
+
+  <form method="post" action="/assignments/<%= row.id %>/edit" class="grid-form" id="assignment_edit_form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>
+      New quantity *
+      <input type="number" name="quantity" required min="<%= row.chemical_form || ['piece','pieces','pc','pcs','unit','units','item','items','ea','each','container','containers','pallet','pallets','roll','rolls','sheet','sheets','tablet','tablets','capsule','capsules','syringe','syringes','bottle','bottles','box','boxes','pair','pairs','pack','packs','package','packages','case','cases','carton','cartons','tray','trays','bag','bags','drum','drums','jar','jars','can','cans','tin','tins','pouch','pouches','sachet','sachets','packet','packets','vial','vials','ampoule','ampoules','tube','tubes','kit','kits','set','sets'].includes(String(row.unit).toLowerCase())?'1':'0.001') %>"
+        step="<%= row.chemical_form || ['piece','pieces','pc','pcs','unit','units','item','items','ea','each','container','containers','pallet','pallets','roll','rolls','sheet','sheets','tablet','tablets','capsule','capsules','syringe','syringes','bottle','bottles','box','boxes','pair','pairs','pack','packs','package','packages','case','cases','carton','cartons','tray','trays','bag','bags','drum','drums','jar','jars','can','cans','tin','tins','pouch','pouches','sachet','sachets','packet','packets','vial','vials','ampoule','ampoules','tube','tubes','kit','kits','set','sets'].includes(String(row.unit).toLowerCase())?'1':'0.001') %>"
+        value="<%= row.issued_quantity %>">
+      <small class="muted">Reducing the quantity returns the difference to available stock. Increasing it consumes additional stock.</small>
+    </label>
+    <label>
+      Remarks
+      <textarea name="remarks" maxlength="500" rows="3"><%= row.remarks || '' %></textarea>
+    </label>
+    <label class="span-2">
+      Reason for correction *
+      <textarea name="correction_reason" maxlength="500" rows="3" required placeholder="Explain why this assignment is being corrected."></textarea>
+    </label>
+    <div class="span-2 form-actions">
+      <button class="primary" type="submit">Save correction</button>
+      <a class="secondary button" href="/assignments">Cancel</a>
+    </div>
+  </form>
+</section>
+<script>
+  document.getElementById('assignment_edit_form').addEventListener('submit', event => {
+    if (!window.confirm('Save this correction and adjust available inventory? The change will be recorded in the audit history.')) {
+      event.preventDefault();
+    }
+  });
+</script>

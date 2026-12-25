@@ -1048,6 +1048,163 @@ async function assign(id, employeeId, rawQuantity, remarks, actor) {
   return assignmentId;
 }
 
+
+async function assignment(id) {
+  const [rows] = await db.query(`
+    SELECT a.*,i.name AS item_name,i.serial_number,i.item_type,i.status AS inventory_status,
+           i.quantity AS available_quantity,i.expiry_date AS inventory_expiry_date,
+           i.packaging_type,i.chemical_form AS current_chemical_form,
+           COALESCE(e.name,u.name) AS employee_name,
+           COALESCE(e.employee_code,u.employee_code) AS employee_code
+    FROM inventory_assignments a
+    JOIN inventory_items i ON i.id=a.inventory_id
+    LEFT JOIN users u ON u.id=a.user_id
+    LEFT JOIN employees e ON e.id=a.employee_id
+    WHERE a.id=?
+    LIMIT 1
+  `, [id]);
+  if (!rows.length) return null;
+  const row = rows[0];
+  const legacyChemical = row.chemical_form &&
+    row.unit === row.container_unit && Number(row.container_capacity) > 0;
+  row.issued_quantity = legacyChemical
+    ? Number((Number(row.quantity) / Number(row.container_capacity)).toFixed(3))
+    : Number(row.quantity);
+  row.issued_unit = row.chemical_form
+    ? (row.packaging_type || row.unit || 'package')
+    : row.unit;
+  return row;
+}
+
+async function editAssignment(id, rawQuantity, remarks, reason, actor) {
+  const assignmentId = Number(id);
+  const newRemarks = String(remarks || '').trim();
+  const correctionReason = String(reason || '').trim();
+  if (!Number.isSafeInteger(assignmentId) || assignmentId <= 0) throw new Error('NOT_FOUND');
+  if (newRemarks.length > 500) throw new Error('INVALID_REMARKS');
+  if (!correctionReason || correctionReason.length > 500) throw new Error('INVALID_CORRECTION_REASON');
+
+  const conn = await db.getConnection();
+  let auditDetails;
+  try {
+    await conn.beginTransaction();
+    const [assignmentRows] = await conn.query(
+      'SELECT * FROM inventory_assignments WHERE id=? FOR UPDATE',
+      [assignmentId]
+    );
+    if (!assignmentRows.length) throw new Error('NOT_FOUND');
+    const current = assignmentRows[0];
+    const [itemRows] = await conn.query(
+      'SELECT *, (expiry_date IS NOT NULL AND expiry_date<CURDATE()) AS expired FROM inventory_items WHERE id=? FOR UPDATE',
+      [current.inventory_id]
+    );
+    if (!itemRows.length) throw new Error('NOT_FOUND');
+    const item = itemRows[0];
+
+    if (!['AVAILABLE', 'ASSIGNED'].includes(item.status)) {
+      throw new Error('INVENTORY_STATUS_BLOCKS_CORRECTION');
+    }
+
+    const nextIssuedQuantity = normalizeStockQuantity(rawQuantity, Boolean(current.chemical_form));
+    let oldStockDeltaQuantity = Number(current.quantity);
+    let nextStockDeltaQuantity = nextIssuedQuantity;
+    let issuedUnit = current.unit;
+    let stockUnit = item.unit;
+
+    if (current.chemical_form) {
+      const capacity = Number(current.container_capacity);
+      const chemicalUnit = normalizeUnit(current.container_unit);
+      if (!Number.isFinite(capacity) || capacity <= 0 ||
+          !chemicalUnit || !allowedUnitsFor(current.chemical_form).includes(chemicalUnit) ||
+          !Number.isInteger(nextIssuedQuantity)) {
+        throw new Error('INVALID_QUANTITY');
+      }
+      const legacy = current.unit === current.container_unit;
+      oldStockDeltaQuantity = legacy
+        ? Number(current.quantity)
+        : Number(current.quantity) * capacity;
+      nextStockDeltaQuantity = nextIssuedQuantity * capacity;
+      issuedUnit = current.packaging_type || item.packaging_type || 'package';
+      stockUnit = current.container_unit || item.container_unit || item.unit;
+    } else if (requiresWholeQuantity(item.item_type, current.unit) &&
+               !Number.isInteger(nextIssuedQuantity)) {
+      throw new Error('INVALID_QUANTITY');
+    }
+
+    if (!Number.isFinite(oldStockDeltaQuantity) || !Number.isFinite(nextStockDeltaQuantity) ||
+        nextStockDeltaQuantity > MAX_QUANTITY) throw new Error('INVALID_QUANTITY');
+
+    const oldIssuedQuantity = current.chemical_form &&
+      current.unit === current.container_unit && Number(current.container_capacity) > 0
+      ? Number((Number(current.quantity) / Number(current.container_capacity)).toFixed(3))
+      : Number(current.quantity);
+    const stockDelta = Number((oldStockDeltaQuantity - nextStockDeltaQuantity).toFixed(3));
+    const currentStock = Number(item.quantity);
+    const nextStock = Number((currentStock + stockDelta).toFixed(3));
+    if (!Number.isFinite(nextStock) || nextStock < 0 || nextStock > MAX_QUANTITY) {
+      throw new Error('INSUFFICIENT');
+    }
+
+    await conn.query(`
+      UPDATE inventory_items
+      SET quantity=?,status=?
+      WHERE id=?
+    `, [nextStock, nextStock === 0 ? 'ASSIGNED' : 'AVAILABLE', item.id]);
+
+    await conn.query(`
+      UPDATE inventory_assignments
+      SET quantity=?,unit=?,remarks=?
+      WHERE id=?
+    `, [nextIssuedQuantity, issuedUnit, newRemarks || null, assignmentId]);
+
+    const details = {
+      correction_reason: correctionReason,
+      old_issued_quantity: oldIssuedQuantity,
+      new_issued_quantity: nextIssuedQuantity,
+      issued_unit: issuedUnit,
+      stock_delta: stockDelta,
+      stock_unit: stockUnit,
+      balance_before: currentStock,
+      balance_after: nextStock,
+      previous_remarks: current.remarks || null,
+      new_remarks: newRemarks || null
+    };
+    await conn.query(`
+      INSERT INTO inventory_transactions(
+        inventory_id,assignment_id,employee_id,actor_id,action,quantity,unit,details
+      ) VALUES(?,?,?,?, 'UPDATE', ?, ?, ?)
+    `, [
+      item.id, assignmentId, current.employee_id, actor.id,
+      stockDelta, stockUnit, JSON.stringify(details)
+    ]);
+    await conn.query(`
+      INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,details,ip_address)
+      VALUES(?, 'ASSIGNMENT_CORRECTED', 'inventory_assignments', ?, ?, ?)
+    `, [
+      actor.id, String(assignmentId),
+      JSON.stringify({
+        inventory_id: item.id,
+        employee_id: current.employee_id,
+        old_quantity: oldIssuedQuantity,
+        new_quantity: nextIssuedQuantity,
+        unit: issuedUnit,
+        stock_delta: stockDelta,
+        stock_unit: stockUnit,
+        reason: correctionReason
+      }),
+      actor.ip || null
+    ]);
+    auditDetails = details;
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return auditDetails;
+}
+
 async function assignments(user, employeeId) {
   const params = [];
   let employeeFilter = '';
@@ -1141,6 +1298,8 @@ module.exports = {
   billRecord,
   create,
   assign,
+  assignment,
+  editAssignment,
   assignments,
   transactions,
   transactionsForItem,

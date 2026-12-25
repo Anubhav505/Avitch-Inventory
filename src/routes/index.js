@@ -595,6 +595,47 @@ router.post('/assignments/new', requireAuth, requirePermission('ASSIGNMENT_CREAT
   }
 });
 
+router.get('/assignments/:id/edit', requireAuth, requirePermission('ASSIGNMENT_EDIT'), async (req, res, next) => {
+  try {
+    const row = await inventory.assignment(req.params.id);
+    if (!row) return res.status(404).render('errors/404', { title: 'Not found' });
+    res.render('assignments/edit', { title: 'Correct assignment', row });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/assignments/:id/edit', requireAuth, requirePermission('ASSIGNMENT_EDIT'), async (req, res, next) => {
+  try {
+    await inventory.editAssignment(
+      req.params.id,
+      req.body.quantity,
+      req.body.remarks,
+      req.body.correction_reason,
+      req.session.user
+    );
+    setFlash(req, 'Assignment corrected. Inventory balance and audit history were updated.');
+    req.session.save(saveError => {
+      if (saveError) return next(saveError);
+      res.redirect('/assignments');
+    });
+  } catch (error) {
+    const messages = {
+      NOT_FOUND: 'Assignment not found.',
+      INVALID_QUANTITY: 'Enter a valid quantity. Chemical packages and count-based stock must be whole numbers.',
+      INVALID_REMARKS: 'Remarks must be 500 characters or fewer.',
+      INVALID_CORRECTION_REASON: 'Enter a correction reason of 500 characters or fewer.',
+      INSUFFICIENT: 'The correction would make available inventory negative.',
+      INVENTORY_STATUS_BLOCKS_CORRECTION: 'This inventory item is expired or not in a correctable status.'
+    };
+    if (messages[error.message]) {
+      setFlash(req, messages[error.message], 'error');
+      return res.redirect(`/assignments/${req.params.id}/edit`);
+    }
+    next(error);
+  }
+});
+
 // User and audit administration remain administrator-only.
 router.get('/users', requireAuth, requireAdmin, requirePermission('USERS_VIEW'), async (req, res, next) => {
   try {
